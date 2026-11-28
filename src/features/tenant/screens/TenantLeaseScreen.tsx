@@ -393,6 +393,12 @@ export default function TenantLeaseScreen() {
       let ownerAlreadySigned = false;
       let lastError: any;
       const maxRetries = 3;
+      // Identifies THIS save: written by every try, and the only proof after a
+      // lost answer that the signature on the lease is ours (the signature
+      // file path is the same for every save, so its URL proves nothing).
+      const signedAt = new Date().toISOString();
+      const isThisSave = (at: string | null | undefined) =>
+        !!at && Date.parse(at) === Date.parse(signedAt);
 
       for (let attempt = 0; attempt < maxRetries; attempt++) {
         // No view check here: once a write may have been sent, finish
@@ -405,7 +411,7 @@ export default function TenantLeaseScreen() {
             .from('leases')
             .update({
               tenant_signature_url: signatureUrl,
-              tenant_signed_at: new Date().toISOString(),
+              tenant_signed_at: signedAt,
               status: 'pending_owner_signature',
             })
             .eq('id', lease.id)
@@ -416,16 +422,17 @@ export default function TenantLeaseScreen() {
             // saved but its answer was lost — then our signature is on it.
             const { data: persisted, error: checkError } = await supabase
               .from('leases')
-              .select('status, tenant_signature_url')
+              .select('status, tenant_signature_url, tenant_signed_at')
               .eq('id', lease.id)
               .maybeSingle();
             // can't tell yet whether our signature landed: retry, don't guess
             if (checkError) throw checkError;
             const row = Array.isArray(persisted) ? persisted[0] : persisted;
-            // ours, and the lease went on from our signature (waiting for the
+            // this save's signature, and the lease went on from it (waiting for the
             // owner, or the owner has signed since) → signed; anything else
             // (e.g. cancelled since) is reported as changed
             if (
+              isThisSave(row?.tenant_signed_at) &&
               row?.tenant_signature_url === signatureUrl &&
               (row?.status === 'pending_owner_signature' || row?.status === 'active')
             ) {

@@ -113,9 +113,23 @@ async function pressSign() {
   return screen;
 }
 
+// Every save stamps tenant_signed_at with this; the database echoes it in its
+// own format (+00:00, microseconds), which must still count as the same moment.
+const SIGNED_AT = '2026-11-28T10:00:00.123Z';
+const SIGNED_AT_DB = '2026-11-28T10:00:00.123+00:00';
+const realToISOString = Date.prototype.toISOString;
+
 let alertSpy: jest.SpyInstance;
+afterEach(() => {
+  Date.prototype.toISOString = realToISOString;
+});
 beforeEach(() => {
   jest.clearAllMocks();
+  Date.prototype.toISOString = function () {
+    return this.getTime() === Date.now() || Math.abs(this.getTime() - Date.now()) < 5000
+      ? SIGNED_AT
+      : realToISOString.call(this);
+  };
   alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   (supabase.auth.getUser as jest.Mock).mockResolvedValue({ data: { user: { id: 'tenant-1' } } });
   (supabase.from as jest.Mock).mockReturnValue(query({ data: LEASE, error: null }));
@@ -653,7 +667,11 @@ it('CT7-075: first save committed but its answer was lost → retry finds our si
     // reconcile: the lease carries our signature
     .mockReturnValueOnce(
       query({
-        data: { status: 'pending_owner_signature', tenant_signature_url: 'signatures/lease-1.png' },
+        data: {
+          status: 'pending_owner_signature',
+          tenant_signature_url: 'signatures/lease-1.png',
+          tenant_signed_at: SIGNED_AT_DB,
+        },
         error: null,
       })
     );
@@ -743,7 +761,11 @@ it('CT7-075: the check after a no-match save fails → it retries, and finds the
     .mockReturnValueOnce(query({ data: [], error: null })) // try 2: no row matched
     .mockReturnValueOnce(
       query({
-        data: { status: 'pending_owner_signature', tenant_signature_url: 'signatures/lease-1.png' },
+        data: {
+          status: 'pending_owner_signature',
+          tenant_signature_url: 'signatures/lease-1.png',
+          tenant_signed_at: SIGNED_AT_DB,
+        },
         error: null,
       })
     ); // check: our signature is there
@@ -936,7 +958,11 @@ it('CT7-075: save committed but its answer lost, then the tenant leaves → the 
     .mockReturnValueOnce(query({ data: [], error: null })) // try 2: no row awaits the tenant
     .mockReturnValueOnce(
       query({
-        data: { status: 'pending_owner_signature', tenant_signature_url: 'signatures/lease-1.png' },
+        data: {
+          status: 'pending_owner_signature',
+          tenant_signature_url: 'signatures/lease-1.png',
+          tenant_signed_at: SIGNED_AT_DB,
+        },
         error: null,
       })
     ); // check: our signature is there
@@ -980,7 +1006,11 @@ it('CT7-075: our signature landed but the lease was cancelled since → not "sig
     .mockReturnValueOnce(query({ data: [], error: null })) // try 2: no row awaits the tenant
     .mockReturnValueOnce(
       query({
-        data: { status: 'cancelled', tenant_signature_url: 'signatures/lease-1.png' },
+        data: {
+          status: 'cancelled',
+          tenant_signature_url: 'signatures/lease-1.png',
+          tenant_signed_at: SIGNED_AT_DB,
+        },
         error: null,
       })
     ) // check: ours, but cancelled
@@ -1007,7 +1037,11 @@ it('CT7-075: our signature landed and the owner activated the lease before the r
     .mockReturnValueOnce(query({ data: [], error: null })) // try 2: no row awaits the tenant
     .mockReturnValueOnce(
       query({
-        data: { status: 'active', tenant_signature_url: 'signatures/lease-1.png' },
+        data: {
+          status: 'active',
+          tenant_signature_url: 'signatures/lease-1.png',
+          tenant_signed_at: SIGNED_AT_DB,
+        },
         error: null,
       })
     ); // check: ours, and the owner has signed since
@@ -1048,4 +1082,33 @@ it('CT7-075: "signed" alert OK tapped after the screen moved on → no reload', 
     ok!.onPress!();
   });
   expect(supabase.from).not.toHaveBeenCalled();
+});
+
+it('CT7-075: after a lost answer, a signature saved by ANOTHER device (same file, different time) is not taken as ours', async () => {
+  (checkTenantProfileCompleteness as jest.Mock).mockResolvedValue(COMPLETE);
+  (uploadSignature as jest.Mock).mockResolvedValue('signatures/lease-1.png');
+  const notify = jest.fn().mockResolvedValue(undefined);
+  (notificationsApi as unknown as { sendNotification: jest.Mock }).sendNotification = notify;
+  const screen = await pressSign();
+  await waitFor(() => expect(screen.getByTestId('signature-modal')).toBeTruthy());
+
+  (supabase.from as jest.Mock)
+    .mockReturnValueOnce(query({ data: [], error: null })) // no row awaits the tenant
+    .mockReturnValueOnce(
+      query({
+        data: {
+          status: 'pending_owner_signature',
+          tenant_signature_url: 'signatures/lease-1.png', // same path for every save
+          tenant_signed_at: '2026-11-28T09:59:58.001+00:00', // a different save
+        },
+        error: null,
+      })
+    )
+    .mockReturnValue(query({ data: SIGNED_SAME, error: null })); // the reload
+  await act(async () => {
+    await mockSignatureOnSave!('data:image/png;base64,AAAA');
+  });
+  expect(alertSpy).not.toHaveBeenCalledWith('Success', expect.anything(), expect.anything());
+  expect(notify).not.toHaveBeenCalled();
+  expect(alertSpy).toHaveBeenCalledWith('Lease changed', expect.any(String));
 });
