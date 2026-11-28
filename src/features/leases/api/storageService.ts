@@ -154,7 +154,12 @@ export async function uploadSignature(
           upsert: !saveTag,
         });
 
-      if (error) {
+      // CT7-075: a retry of a tagged (one-save) upload that finds its file
+      // already there means our earlier try landed but its answer was lost.
+      const ownEarlierTry =
+        !!saveTag && attempt > 0 && /already exists|duplicate/i.test(error?.message ?? '');
+
+      if (error && !ownEarlierTry) {
         // Check for specific error types
         if (error.message?.includes('Bucket not found')) {
           throw new StorageUploadError(
