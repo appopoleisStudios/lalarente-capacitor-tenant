@@ -852,3 +852,31 @@ it('CT7-075: a reload lands before a superseded save’s write → once the writ
   expect(fromMock()).toHaveBeenCalled(); // reloaded after the write landed
   await waitFor(() => expect(screen.getByText('Already Signed')).toBeTruthy());
 });
+
+it('CT7-075: two quick Sign taps run one profile check; the save then completes', async () => {
+  const gate = deferred();
+  gateMock().mockReturnValue(gate.promise);
+  const screen = render(<TenantLeaseScreen />);
+  await waitForId(screen, 'tenant-lease-sign');
+  await press(screen, 'tenant-lease-sign');
+  await press(screen, 'tenant-lease-sign'); // second tap while the first check runs
+  expect(gateMock()).toHaveBeenCalledTimes(1);
+  await settle(gate, COMPLETE);
+  await waitForId(screen, 'signature-modal');
+
+  // save A uploads and writes — no second check exists to replace its pad
+  const upload = deferred<string>();
+  (uploadSignature as jest.Mock).mockReturnValue(upload.promise);
+  const calls = { update: [] as unknown[], eq: [] as unknown[][] };
+  fromMock().mockReturnValue(recordingQuery({ data: null, error: null }, calls));
+  let saving: Promise<void> = Promise.resolve();
+  await act(async () => {
+    saving = mockSignatureOnSave!('data:image/png;base64,AAAA');
+  });
+  await settle(upload, 'signatures/lease-1.png');
+  await act(async () => {
+    await saving;
+  });
+  expect(gateMock()).toHaveBeenCalledTimes(1); // the second tap never started a check
+  expect(calls.update).toHaveLength(1); // save A still wrote its signature
+});

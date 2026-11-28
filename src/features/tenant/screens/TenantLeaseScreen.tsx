@@ -114,6 +114,8 @@ export default function TenantLeaseScreen() {
   };
   // a save in progress — only one at a time, whatever the screen does meanwhile
   const saving = useRef(false);
+  const checkingGate = useRef(false);
+  const busySigning = () => saving.current || checkingGate.current || !!openPad.current;
   // Full lease wording (same render as the signed PDF) so the tenant reads
   // every clause — including ones the owner edited or removed — before signing.
   const [fullLeaseHtml, setFullLeaseHtml] = useState<string | null>(null);
@@ -345,10 +347,17 @@ export default function TenantLeaseScreen() {
     // different moments. Fails CLOSED on lookup errors: a retryable alert
     // rather than opening the signature modal on unknown state.
     const view = shownView.current;
-    if (!lease || !isCurrentView(view) || saving.current) return;
-    const decision = await evaluateSignLeaseGate();
-    // CT7-075: the lease may have been reloaded or changed during the check
-    if (!isCurrentView(view)) return;
+    // one check at a time; none while a save runs or a pad is open
+    if (!lease || !isCurrentView(view) || busySigning()) return;
+    checkingGate.current = true;
+    let decision;
+    try {
+      decision = await evaluateSignLeaseGate();
+    } finally {
+      checkingGate.current = false;
+    }
+    // CT7-075: reloaded or changed during the check, or a save/pad started
+    if (!isCurrentView(view) || saving.current || openPad.current) return;
     if (decision.action === 'sign') {
       startPadSession(view, lease);
       setShowSignatureModal(true);
