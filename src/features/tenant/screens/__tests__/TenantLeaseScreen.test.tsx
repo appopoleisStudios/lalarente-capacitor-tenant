@@ -19,7 +19,9 @@ const mockRouter = { push: jest.fn(), back: jest.fn(), replace: jest.fn() };
 // mockBlur() runs the effect's cleanup, as when the tenant leaves the screen.
 let mockFocusCallback: (() => (() => void) | void) | null = null;
 let mockBlurCleanup: (() => void) | void;
+// shown again = the previous focus's cleanup (blur) runs, then the effect
 const mockRefocus = () => {
+  mockBlurCleanup?.();
   mockBlurCleanup = mockFocusCallback?.();
 };
 const mockBlur = () => mockBlurCleanup?.();
@@ -826,4 +828,27 @@ it('CT7-075: a finished save’s callback run again → no second upload or writ
   });
   expect(uploadSignature).toHaveBeenCalledTimes(1);
   expect(screen.queryByTestId('signature-modal')).toBeNull();
+});
+
+it('CT7-075: a reload lands before a superseded save’s write → once the write lands, My Lease reloads (no stale "unsigned")', async () => {
+  const { screen } = await openPad();
+  const write = deferred();
+  fromMock()
+    .mockReturnValueOnce(query(write.promise)) // the signature write, in flight
+    .mockReturnValueOnce(query({ data: LEASE, error: null })); // reload: read before the write
+  let saving: Promise<void> = Promise.resolve();
+  await act(async () => {
+    saving = mockSignatureOnSave!('data:image/png;base64,AAAA');
+  });
+  await refocus(); // the save is now superseded; the screen still shows "awaiting your signature"
+  fromMock().mockReturnValue(query({ data: SIGNED_SAME, error: null }));
+  alertSpy.mockClear();
+  fromMock().mockClear();
+  await settle(write, { data: null, error: null });
+  await act(async () => {
+    await saving;
+  });
+  expect(alertSpy).not.toHaveBeenCalled();
+  expect(fromMock()).toHaveBeenCalled(); // reloaded after the write landed
+  await waitFor(() => expect(screen.getByText('Already Signed')).toBeTruthy());
 });

@@ -85,6 +85,7 @@ export default function TenantLeaseScreen() {
   // that was replaced or changed meanwhile, even with the same id.
   const shownView = useRef(0);
   const reloadPending = useRef(false);
+  const focused = useRef(false);
   const [reloading, setReloading] = useState(false);
   // Ends every pending action for good (moves the view on).
   const invalidatePendingWork = () => {
@@ -163,8 +164,10 @@ export default function TenantLeaseScreen() {
   // Leaving the screen ends whatever was pending on it, like a reload does.
   useFocusEffect(
     useCallback(() => {
+      focused.current = true;
       loadActiveLease();
       return () => {
+        focused.current = false;
         invalidatePendingWork();
         loadSeq.current += 1; // a reload still in flight can no longer land
       };
@@ -457,8 +460,14 @@ export default function TenantLeaseScreen() {
         })
         .catch(() => {}); // Non-blocking
 
-      // a superseded screen shows nothing
-      if (stale()) return;
+      // Superseded: show no alert — but the signature is saved, so a screen
+      // still in view may now be out of date (a reload may have read the
+      // lease before this write landed): reload it. Away from it, the next
+      // focus reloads anyway.
+      if (stale()) {
+        if (focused.current) loadActiveLease();
+        return;
+      }
       Alert.alert(
         'Success',
         'Lease agreement signed! Waiting for owner to sign.',
