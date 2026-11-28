@@ -39,10 +39,20 @@ jest.mock('../../utils/profileCompleteness', () => ({
 }));
 // The latest onSave the screen handed the signature pad (CT7-075 tests).
 let mockSignatureOnSave: ((sig: string) => Promise<void>) | null = null;
+let mockSignatureOnClose: (() => void) | null = null;
 jest.mock('../../../leases/components/SignatureModal', () => ({
   __esModule: true,
-  default: ({ visible, onSave }: { visible: boolean; onSave: (s: string) => Promise<void> }) => {
+  default: ({
+    visible,
+    onSave,
+    onClose,
+  }: {
+    visible: boolean;
+    onSave: (s: string) => Promise<void>;
+    onClose: () => void;
+  }) => {
     mockSignatureOnSave = onSave;
+    mockSignatureOnClose = onClose;
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { Text: MockText } = require('react-native');
     return visible ? <MockText testID="signature-modal">signature</MockText> : null;
@@ -754,4 +764,39 @@ it('CT7-075: same lease reloaded with new terms and its pad reopened → the old
   // the new pad's own callback still signs
   await save();
   expect(uploadSignature).toHaveBeenCalledWith('lease-1', 'tenant', expect.any(String));
+});
+
+it('CT7-075: pad closed (X / back), then its retained save callback runs → nothing uploaded or saved', async () => {
+  const { screen } = await openPad();
+  const closedPadSave = mockSignatureOnSave!;
+  await act(async () => {
+    mockSignatureOnClose!();
+  });
+  expect(screen.queryByTestId('signature-modal')).toBeNull();
+  fromMock().mockClear();
+  await act(async () => {
+    await closedPadSave('data:image/png;base64,AAAA');
+  });
+  expect(uploadSignature).not.toHaveBeenCalled();
+  expect(supabase.from).not.toHaveBeenCalled();
+});
+
+it('CT7-075: pad closed while its signature uploads → the lease is not updated', async () => {
+  await openPad();
+  const upload = deferred<string>();
+  (uploadSignature as jest.Mock).mockReturnValue(upload.promise);
+  let saving: Promise<void> = Promise.resolve();
+  await act(async () => {
+    saving = mockSignatureOnSave!('data:image/png;base64,AAAA');
+  });
+  await act(async () => {
+    mockSignatureOnClose!(); // the tenant cancels during the upload
+  });
+  fromMock().mockClear();
+  await settle(upload, 'signatures/lease-1.png');
+  await act(async () => {
+    await saving;
+  });
+  expect(supabase.from).not.toHaveBeenCalled();
+  expect(alertSpy).not.toHaveBeenCalled();
 });

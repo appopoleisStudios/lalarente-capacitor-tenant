@@ -101,6 +101,11 @@ export default function TenantLeaseScreen() {
   type PadSession = { view: number; lease: Lease };
   const openPad = useRef<PadSession | null>(null);
   const [padSession, setPadSession] = useState<PadSession | null>(null);
+  // every way the pad closes (X, back, after a save) ends its session
+  const closePad = () => {
+    openPad.current = null;
+    setShowSignatureModal(false);
+  };
   const startPadSession = (view: number, forLease: Lease) => {
     const session = { view, lease: forLease };
     openPad.current = session;
@@ -392,8 +397,8 @@ export default function TenantLeaseScreen() {
 
       // Upload signature to storage (with automatic retry logic)
       const signatureUrl = await uploadSignature(lease.id, 'tenant', signatureBase64);
-      // CT7-075: superseded while the signature uploaded — drop it silently
-      if (!isCurrentView(view)) return;
+      // CT7-075: superseded or cancelled while it uploaded — drop it silently
+      if (stale()) return;
 
       // Update lease with signature (with retry logic for network errors)
       let updateSuccess = false;
@@ -952,7 +957,7 @@ export default function TenantLeaseScreen() {
         {/* Signature Modal */}
         <SignatureModal
           visible={showSignatureModal}
-          onClose={() => setShowSignatureModal(false)}
+          onClose={closePad}
           onSave={(signature: string) => handleSignatureSave(signature, padSession)}
           title="Sign Lease Agreement"
           description="By signing below, you confirm that you agree to all terms and conditions of this lease agreement."
