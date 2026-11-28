@@ -733,3 +733,25 @@ it('CT7-075: an old pad’s save callback, run after another lease’s pad opene
   expect(uploadSignature).not.toHaveBeenCalled();
   expect(screen.getByTestId('signature-modal')).toBeTruthy();
 });
+
+it('CT7-075: same lease reloaded with new terms and its pad reopened → the old pad’s callback signs nothing', async () => {
+  const { screen } = await openPad();
+  const oldPadSave = mockSignatureOnSave!; // pad for lease-1 at R8 500
+
+  const newTerms = { ...LEASE, monthly_rent: 9000 }; // same id, changed terms
+  fromMock().mockReturnValue(query({ data: newTerms, error: null }));
+  await refocus();
+  await waitFor(() => expect(screen.getByText(/9[\s,.]?000/)).toBeTruthy());
+  await press(screen, 'tenant-lease-sign');
+  await waitForId(screen, 'signature-modal'); // a new pad for the same lease id
+
+  await act(async () => {
+    await oldPadSave('data:image/png;base64,AAAA');
+  });
+  expect(uploadSignature).not.toHaveBeenCalled();
+  expect(screen.getByTestId('signature-modal')).toBeTruthy();
+
+  // the new pad's own callback still signs
+  await save();
+  expect(uploadSignature).toHaveBeenCalledWith('lease-1', 'tenant', expect.any(String));
+});

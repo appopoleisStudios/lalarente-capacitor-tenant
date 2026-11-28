@@ -89,15 +89,23 @@ export default function TenantLeaseScreen() {
   // Ends every pending action for good (moves the view on).
   const invalidatePendingWork = () => {
     shownView.current += 1;
-    signingView.current = null;
+    openPad.current = null;
     setShowSignatureModal(false);
     setOpeningFullLease(false);
   };
   const isCurrentView = (view: number) => !reloadPending.current && shownView.current === view;
-  // the view and lease the signature pad was opened for — a save callback
-  // from an older pad holds an older lease and is refused (CT7-075)
-  const signingView = useRef<number | null>(null);
-  const signingLeaseId = useRef<string | null>(null);
+  // CT7-075: each opening of the signature pad is its own session (the view
+  // and the exact lease it was opened for). The pad's save callback carries
+  // its session; a save counts only while that session is still the open one,
+  // so a callback from any earlier pad — even for the same lease — is refused.
+  type PadSession = { view: number; lease: Lease };
+  const openPad = useRef<PadSession | null>(null);
+  const [padSession, setPadSession] = useState<PadSession | null>(null);
+  const startPadSession = (view: number, forLease: Lease) => {
+    const session = { view, lease: forLease };
+    openPad.current = session;
+    setPadSession(session);
+  };
   // a save in progress — only one at a time, whatever the screen does meanwhile
   const saving = useRef(false);
   // Full lease wording (same render as the signed PDF) so the tenant reads
@@ -334,8 +342,7 @@ export default function TenantLeaseScreen() {
     // CT7-075: the lease may have been reloaded or changed during the check
     if (!isCurrentView(view)) return;
     if (decision.action === 'sign') {
-      signingView.current = view;
-      signingLeaseId.current = lease.id;
+      startPadSession(view, lease);
       setShowSignatureModal(true);
       return;
     }
@@ -353,12 +360,15 @@ export default function TenantLeaseScreen() {
     Alert.alert(decision.title, decision.message, buttons);
   };
 
-  const handleSignatureSave = async (signatureBase64: string) => {
-    if (!lease) return;
-    // only the pad opened for this callback's lease counts
-    const view = signingLeaseId.current === lease.id ? signingView.current : null;
+  const handleSignatureSave = async (
+    signatureBase64: string,
+    session: PadSession | null
+  ): Promise<void> => {
+    if (!session) return;
+    const { lease } = session; // the lease this pad was opened for, never a later one
+    const { view } = session;
     // Once superseded (reload or leave), this save never touches the screen.
-    const stale = () => view === null || !isCurrentView(view);
+    const stale = () => openPad.current !== session || !isCurrentView(view);
     const leaseChanged = () => {
       if (stale()) return;
       setShowSignatureModal(false);
@@ -368,7 +378,7 @@ export default function TenantLeaseScreen() {
     };
     // Superseded (reload, leave, or another pad's callback): drop it silently —
     // its own pad was already closed; the pad on screen may be a newer one.
-    if (view === null || !isCurrentView(view)) return;
+    if (stale()) return;
     // The lease on screen no longer awaits the tenant: a real conflict.
     if (lease.status !== 'pending_tenant_signature') {
       leaseChanged();
@@ -943,7 +953,7 @@ export default function TenantLeaseScreen() {
         <SignatureModal
           visible={showSignatureModal}
           onClose={() => setShowSignatureModal(false)}
-          onSave={handleSignatureSave}
+          onSave={(signature: string) => handleSignatureSave(signature, padSession)}
           title="Sign Lease Agreement"
           description="By signing below, you confirm that you agree to all terms and conditions of this lease agreement."
           primaryColor={RSA.green}
