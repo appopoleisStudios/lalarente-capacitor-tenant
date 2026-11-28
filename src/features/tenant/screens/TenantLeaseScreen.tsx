@@ -94,8 +94,10 @@ export default function TenantLeaseScreen() {
     setOpeningFullLease(false);
   };
   const isCurrentView = (view: number) => !reloadPending.current && shownView.current === view;
-  // the view the signature pad was opened from
+  // the view and lease the signature pad was opened for — a save callback
+  // from an older pad holds an older lease and is refused (CT7-075)
   const signingView = useRef<number | null>(null);
+  const signingLeaseId = useRef<string | null>(null);
   // a save in progress — only one at a time, whatever the screen does meanwhile
   const saving = useRef(false);
   // Full lease wording (same render as the signed PDF) so the tenant reads
@@ -333,6 +335,7 @@ export default function TenantLeaseScreen() {
     if (!isCurrentView(view)) return;
     if (decision.action === 'sign') {
       signingView.current = view;
+      signingLeaseId.current = lease.id;
       setShowSignatureModal(true);
       return;
     }
@@ -352,7 +355,8 @@ export default function TenantLeaseScreen() {
 
   const handleSignatureSave = async (signatureBase64: string) => {
     if (!lease) return;
-    const view = signingView.current;
+    // only the pad opened for this callback's lease counts
+    const view = signingLeaseId.current === lease.id ? signingView.current : null;
     // Once superseded (reload or leave), this save never touches the screen.
     const stale = () => view === null || !isCurrentView(view);
     const leaseChanged = () => {
@@ -362,11 +366,9 @@ export default function TenantLeaseScreen() {
       // show the lease as it is now, so the out-of-date one can't be signed again
       loadActiveLease();
     };
-    // Superseded (a reload or leaving the screen ended it): drop it silently.
-    if (view === null || !isCurrentView(view)) {
-      setShowSignatureModal(false);
-      return;
-    }
+    // Superseded (reload, leave, or another pad's callback): drop it silently —
+    // its own pad was already closed; the pad on screen may be a newer one.
+    if (view === null || !isCurrentView(view)) return;
     // The lease on screen no longer awaits the tenant: a real conflict.
     if (lease.status !== 'pending_tenant_signature') {
       leaseChanged();

@@ -716,3 +716,20 @@ it('CT7-075: "signed" alert OK tapped after the screen moved on → no reload', 
   });
   expect(supabase.from).not.toHaveBeenCalled();
 });
+
+it('CT7-075: an old pad’s save callback, run after another lease’s pad opened, signs nothing', async () => {
+  const { screen } = await openPad();
+  const oldPadSave = mockSignatureOnSave!; // the pad opened for lease-1
+
+  fromMock().mockReturnValue(query({ data: NEW, error: null }));
+  await refocus();
+  await waitFor(() => expect(screen.getByText('2A Datura')).toBeTruthy());
+  await press(screen, 'tenant-lease-sign');
+  await waitForId(screen, 'signature-modal'); // the pad for lease-new is open
+
+  await act(async () => {
+    await oldPadSave('data:image/png;base64,AAAA');
+  });
+  expect(uploadSignature).not.toHaveBeenCalled();
+  expect(screen.getByTestId('signature-modal')).toBeTruthy();
+});
