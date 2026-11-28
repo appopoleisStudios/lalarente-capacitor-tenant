@@ -905,3 +905,34 @@ it('CT7-075: an old modal’s Confirm (save, then close) after a newer pad opene
   await save(); // the newer pad's own save still works
   expect(uploadSignature).toHaveBeenCalledTimes(1);
 });
+
+it('CT7-075: a profile check still hanging from before a reload doesn’t block signing after it', async () => {
+  const hung = deferred();
+  gateMock().mockReturnValueOnce(hung.promise).mockResolvedValue(COMPLETE);
+  const screen = render(<TenantLeaseScreen />);
+  await waitForId(screen, 'tenant-lease-sign');
+  await press(screen, 'tenant-lease-sign'); // check 1 never answers
+  await refocus();
+  await waitForId(screen, 'tenant-lease-sign');
+  await press(screen, 'tenant-lease-sign'); // check 2 on the new view
+  await waitForId(screen, 'signature-modal');
+  expect(gateMock()).toHaveBeenCalledTimes(2);
+  await settle(hung, COMPLETE); // the old check answering late changes nothing
+  expect(screen.getByTestId('signature-modal')).toBeTruthy();
+});
+
+it('CT7-075: the tenant leaves during the retry pause → no further write', async () => {
+  await openPad();
+  const calls = { update: [] as unknown[], eq: [] as unknown[][] };
+  fromMock().mockReturnValue(recordingQuery(LOST, calls)); // every try: answer lost
+  let saving: Promise<void> = Promise.resolve();
+  await act(async () => {
+    saving = mockSignatureOnSave!('data:image/png;base64,AAAA');
+  });
+  await waitFor(() => expect(calls.update).toHaveLength(1)); // try 1 sent, now pausing
+  await blur();
+  await act(async () => {
+    await saving;
+  });
+  expect(calls.update).toHaveLength(1);
+}, 10000);

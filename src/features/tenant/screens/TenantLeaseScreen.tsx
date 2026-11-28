@@ -114,8 +114,10 @@ export default function TenantLeaseScreen() {
   };
   // a save in progress — only one at a time, whatever the screen does meanwhile
   const saving = useRef(false);
-  const checkingGate = useRef(false);
-  const busySigning = () => saving.current || checkingGate.current || !!openPad.current;
+  // the view a profile check runs for; an older view's check never blocks
+  const checkingGate = useRef<number | null>(null);
+  const busySigning = () =>
+    saving.current || checkingGate.current === shownView.current || !!openPad.current;
   // Full lease wording (same render as the signed PDF) so the tenant reads
   // every clause — including ones the owner edited or removed — before signing.
   const [fullLeaseHtml, setFullLeaseHtml] = useState<string | null>(null);
@@ -349,12 +351,12 @@ export default function TenantLeaseScreen() {
     const view = shownView.current;
     // one check at a time; none while a save runs or a pad is open
     if (!lease || !isCurrentView(view) || busySigning()) return;
-    checkingGate.current = true;
+    checkingGate.current = view;
     let decision;
     try {
       decision = await evaluateSignLeaseGate();
     } finally {
-      checkingGate.current = false;
+      if (checkingGate.current === view) checkingGate.current = null; // never a newer lock
     }
     // CT7-075: reloaded or changed during the check, or a save/pad started
     if (!isCurrentView(view) || saving.current || openPad.current) return;
@@ -418,6 +420,12 @@ export default function TenantLeaseScreen() {
       const maxRetries = 3;
 
       for (let attempt = 0; attempt < maxRetries; attempt++) {
+        // ended during the retry pause: no further write; an earlier try may
+        // have landed, so show the lease as it is now if it's in view
+        if (attempt > 0 && stale()) {
+          if (focused.current) loadActiveLease();
+          return;
+        }
         try {
           const { error: updateError } = await supabase
             .from('leases')
