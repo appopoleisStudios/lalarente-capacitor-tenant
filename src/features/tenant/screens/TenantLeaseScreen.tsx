@@ -975,7 +975,11 @@ export default function TenantLeaseScreen() {
         {/* Signature Modal */}
         <SignatureModal
           visible={showSignatureModal}
-          onClose={closePad}
+          // the modal calls onClose after onSave, even for a dropped stale save:
+          // a pad's close only ends its own session, never a newer one
+          onClose={() => {
+            if (openPad.current === null || openPad.current === padSession) closePad();
+          }}
           onSave={(signature: string) => handleSignatureSave(signature, padSession)}
           title="Sign Lease Agreement"
           description="By signing below, you confirm that you agree to all terms and conditions of this lease agreement."

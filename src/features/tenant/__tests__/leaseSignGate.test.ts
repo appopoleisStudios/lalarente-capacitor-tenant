@@ -142,7 +142,7 @@ describe('TenantLeaseScreen signs only through the gate (CT7-012)', () => {
   // Behaviour per gate outcome (incomplete → no pad, complete → pad, pad
   // closed until the gate answers) is tested in TenantLeaseScreen.test.tsx;
   // this only pins the order, independent of how the handler is written.
-  it('handleSignLease awaits the gate, and opens the modal only inside the "sign" branch', () => {
+  it('handleSignLease awaits the gate before the "sign" branch, and opens the modal after it', () => {
     const body = src.slice(
       src.indexOf('const handleSignLease'),
       src.indexOf('const handleSignatureSave')

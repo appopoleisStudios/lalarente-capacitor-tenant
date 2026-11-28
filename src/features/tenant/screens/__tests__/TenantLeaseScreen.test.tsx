@@ -42,6 +42,8 @@ jest.mock('../../utils/profileCompleteness', () => ({
 // The latest onSave the screen handed the signature pad (CT7-075 tests).
 let mockSignatureOnSave: ((sig: string) => Promise<void>) | null = null;
 let mockSignatureOnClose: (() => void) | null = null;
+// what the real SignatureModal does on Confirm: await onSave, then onClose
+let mockModalConfirm: ((sig: string) => Promise<void>) | null = null;
 jest.mock('../../../leases/components/SignatureModal', () => ({
   __esModule: true,
   default: ({
@@ -55,6 +57,10 @@ jest.mock('../../../leases/components/SignatureModal', () => ({
   }) => {
     mockSignatureOnSave = onSave;
     mockSignatureOnClose = onClose;
+    mockModalConfirm = async (sig: string) => {
+      await onSave(sig);
+      onClose();
+    };
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { Text: MockText } = require('react-native');
     return visible ? <MockText testID="signature-modal">signature</MockText> : null;
@@ -879,4 +885,23 @@ it('CT7-075: two quick Sign taps run one profile check; the save then completes'
   });
   expect(gateMock()).toHaveBeenCalledTimes(1); // the second tap never started a check
   expect(calls.update).toHaveLength(1); // save A still wrote its signature
+});
+
+it('CT7-075: an old modal’s Confirm (save, then close) after a newer pad opened → nothing signed, the newer pad stays open', async () => {
+  const { screen } = await openPad();
+  const oldConfirm = mockModalConfirm!; // pad for lease-1
+
+  fromMock().mockReturnValue(query({ data: NEW, error: null }));
+  await refocus();
+  await waitFor(() => expect(screen.getByText('2A Datura')).toBeTruthy());
+  await press(screen, 'tenant-lease-sign');
+  await waitForId(screen, 'signature-modal'); // pad for lease-new
+
+  await act(async () => {
+    await oldConfirm('data:image/png;base64,AAAA');
+  });
+  expect(uploadSignature).not.toHaveBeenCalled();
+  expect(screen.getByTestId('signature-modal')).toBeTruthy();
+  await save(); // the newer pad's own save still works
+  expect(uploadSignature).toHaveBeenCalledTimes(1);
 });
