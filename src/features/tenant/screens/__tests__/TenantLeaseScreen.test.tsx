@@ -164,16 +164,13 @@ async function openPad() {
 }
 
 let alertSpy: jest.SpyInstance;
-afterEach(() => {
-  Date.prototype.toISOString = realToISOString;
-});
+let isoSpy: jest.SpyInstance;
+afterEach(() => isoSpy.mockRestore());
 beforeEach(() => {
   jest.clearAllMocks();
-  Date.prototype.toISOString = function () {
-    return this.getTime() === Date.now() || Math.abs(this.getTime() - Date.now()) < 5000
-      ? SIGNED_AT
-      : realToISOString.call(this);
-  };
+  isoSpy = jest.spyOn(Date.prototype, 'toISOString').mockImplementation(function (this: Date) {
+    return Math.abs(this.getTime() - Date.now()) < 5000 ? SIGNED_AT : realToISOString.call(this);
+  });
   alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   (supabase.auth.getUser as jest.Mock).mockResolvedValue({ data: { user: { id: 'tenant-1' } } });
   fromMock().mockReturnValue(query({ data: LEASE, error: null }));
@@ -574,7 +571,7 @@ it('CT7-075: a reload answering while the signature uploads → the lease is not
 });
 
 it('CT7-075: the signature write only matches a lease still awaiting the tenant; no match → not "signed"', async () => {
-  const { screen } = await openPad();
+  await openPad();
 
   // the database matched no row: the lease changed on the server meanwhile
   const calls = { update: [] as unknown[], eq: [] as unknown[][] };
@@ -597,7 +594,7 @@ it('CT7-075: the signature write only matches a lease still awaiting the tenant;
 // ── CT7-075 GitHub SA (khadeejahdreamcode) on 1c850d0 ──
 
 it('CT7-075: first save committed but its answer was lost → retry finds our signature → "signed", not "Lease changed"', async () => {
-  const { screen } = await openPad();
+  await openPad();
 
   fromMock()
     // try 1: saved on the server, but the answer is lost
@@ -672,7 +669,7 @@ it('CT7-075: signature uploading → a reload starts and FAILS → upload finish
 // ── CT7-075 GitHub SA on e21bfc4: reconciling the signature write ──
 
 it('CT7-075: the check after a no-match save fails → it retries, and finds the signature saved', async () => {
-  const { screen } = await openPad();
+  await openPad();
 
   fromMock()
     .mockReturnValueOnce(noRow()) // try 1: no row matched
@@ -829,7 +826,7 @@ it('CT7-075: screen moves on while the old save CHECK is pending → no alert, n
 });
 
 it('CT7-075: save committed but its answer lost, then the tenant leaves → the retry still confirms it and the owner is told, silently', async () => {
-  const { screen, notify } = await openPad();
+  const { notify } = await openPad();
 
   const firstTry = deferred();
   fromMock()
@@ -895,7 +892,7 @@ it('CT7-075: our signature landed but the lease was cancelled since → not "sig
 }, 15000);
 
 it('CT7-075: our signature landed and the owner activated the lease before the retry → "now active", owner not re-notified', async () => {
-  const { screen, notify } = await openPad();
+  const { notify } = await openPad();
 
   fromMock()
     .mockReturnValueOnce(query(LOST)) // try 1: answer lost
@@ -938,7 +935,7 @@ it('CT7-075: "signed" alert OK tapped after the screen moved on → no reload', 
 });
 
 it('CT7-075: after a lost answer, a signature saved by ANOTHER device (same file, different time) is not taken as ours', async () => {
-  const { screen, notify } = await openPad();
+  const { notify } = await openPad();
 
   fromMock()
     .mockReturnValueOnce(noRow()) // no row awaits the tenant
