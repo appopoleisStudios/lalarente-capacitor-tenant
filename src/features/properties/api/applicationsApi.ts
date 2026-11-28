@@ -1,5 +1,9 @@
 import { supabase } from '@/src/lib/supabase';
 import type { Database } from '@/src/types/database.types';
+import {
+  isDuplicateOpenApplicationError,
+  DUPLICATE_APPLICATION_MESSAGE,
+} from '../../tenant/utils/openApplication';
 
 // Type aliases
 type RentalApplication = Database['public']['Tables']['rental_applications']['Row'];
@@ -139,6 +143,8 @@ export const applicationsApi = {
 
     if (error) {
       console.error('Error creating application:', error);
+      // CT7-076: the database allows one open application per property
+      if (isDuplicateOpenApplicationError(error)) throw new Error(DUPLICATE_APPLICATION_MESSAGE);
       throw new Error(`Failed to create application: ${error.message}`);
     }
 
