@@ -89,6 +89,9 @@ const LEASE = {
   owner: { full_name: 'Owner', email: null, phone: null },
 };
 
+const fromMock = () => supabase.from as jest.Mock;
+const gateMock = () => checkTenantProfileCompleteness as jest.Mock;
+
 /** A supabase query builder whose every call chains and which resolves to `result`. */
 function query(result: unknown) {
   const q: unknown = new Proxy(
@@ -106,10 +109,8 @@ function query(result: unknown) {
 
 async function pressSign() {
   const screen = render(<TenantLeaseScreen />);
-  await waitFor(() => expect(screen.getByTestId('tenant-lease-sign')).toBeTruthy());
-  await act(async () => {
-    fireEvent.press(screen.getByTestId('tenant-lease-sign'));
-  });
+  await waitForId(screen, 'tenant-lease-sign');
+  await press(screen, 'tenant-lease-sign');
   return screen;
 }
 
@@ -118,6 +119,49 @@ async function pressSign() {
 const SIGNED_AT = '2026-11-28T10:00:00.123Z';
 const SIGNED_AT_DB = '2026-11-28T10:00:00.123+00:00';
 const realToISOString = Date.prototype.toISOString;
+
+// ── shared helpers ──
+type Screen = ReturnType<typeof render>;
+const press = (screen: Screen, testID: string) =>
+  act(async () => {
+    fireEvent.press(screen.getByTestId(testID));
+  });
+/** Resolve a pending answer and let the screen react to it. */
+const settle = <T,>(d: { resolve: (v: T) => void; promise: Promise<T> }, value: T) =>
+  act(async () => {
+    d.resolve(value);
+    await d.promise;
+  });
+const refocus = () =>
+  act(async () => {
+    mockRefocus();
+  });
+const blur = () =>
+  act(async () => {
+    mockBlur();
+  });
+const save = () =>
+  act(async () => {
+    await mockSignatureOnSave!('data:image/png;base64,AAAA');
+  });
+const waitForId = (screen: Screen, testID: string) =>
+  waitFor(() => expect(screen.getByTestId(testID)).toBeTruthy());
+const noRow = () => query({ data: [], error: null }); // update matched no row
+const LOST = { data: null, error: { message: 'Network request failed' } }; // answer lost
+const expectNoSuccess = () =>
+  expect(alertSpy).not.toHaveBeenCalledWith('Success', expect.anything(), expect.anything());
+const expectLeaseChanged = () =>
+  expect(alertSpy).toHaveBeenCalledWith('Lease changed', expect.any(String));
+/** Complete profile, upload and notify succeed; the signature pad is open. */
+async function openPad() {
+  gateMock().mockResolvedValue(COMPLETE);
+  (uploadSignature as jest.Mock).mockResolvedValue('signatures/lease-1.png');
+  const notify = jest.fn().mockResolvedValue(undefined);
+  (notificationsApi as unknown as { sendNotification: jest.Mock }).sendNotification = notify;
+  const screen = await pressSign();
+  await waitForId(screen, 'signature-modal');
+  return { screen, notify };
+}
 
 let alertSpy: jest.SpyInstance;
 afterEach(() => {
@@ -132,11 +176,11 @@ beforeEach(() => {
   };
   alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   (supabase.auth.getUser as jest.Mock).mockResolvedValue({ data: { user: { id: 'tenant-1' } } });
-  (supabase.from as jest.Mock).mockReturnValue(query({ data: LEASE, error: null }));
+  fromMock().mockReturnValue(query({ data: LEASE, error: null }));
 });
 
 it('incomplete profile: alert lists the missing fields, signature modal stays closed', async () => {
-  (checkTenantProfileCompleteness as jest.Mock).mockResolvedValue({
+  gateMock().mockResolvedValue({
     status: 'ok',
     complete: false,
     missing: ['SA ID number', 'Monthly income'],
@@ -157,7 +201,7 @@ it('incomplete profile: alert lists the missing fields, signature modal stays cl
 });
 
 it('complete profile: the signature modal opens with no alert', async () => {
-  (checkTenantProfileCompleteness as jest.Mock).mockResolvedValue({
+  gateMock().mockResolvedValue({
     status: 'ok',
     complete: true,
     missing: [],
@@ -183,42 +227,36 @@ it('CT7-075: shown again after the owner sends a new lease → shows it with the
     id: 'lease-new',
     property: { ...LEASE.property, title: '2A Datura' },
   };
-  (supabase.from as jest.Mock).mockReturnValue(query({ data: oldSigned, error: null }));
+  fromMock().mockReturnValue(query({ data: oldSigned, error: null }));
   const screen = render(<TenantLeaseScreen />);
   await waitFor(() => expect(screen.getByText('2B Datura')).toBeTruthy());
   expect(screen.queryByTestId('tenant-lease-sign')).toBeNull();
 
-  (supabase.from as jest.Mock).mockReturnValue(query({ data: newPending, error: null }));
-  await act(async () => {
-    mockRefocus();
-  });
+  fromMock().mockReturnValue(query({ data: newPending, error: null }));
+  await refocus();
 
-  await waitFor(() => expect(screen.getByTestId('tenant-lease-sign')).toBeTruthy());
+  await waitForId(screen, 'tenant-lease-sign');
   expect(screen.getByText('2A Datura')).toBeTruthy();
   expect(screen.queryByText('2B Datura')).toBeNull();
 });
 
 it('CT7-075: shown again after the lease is gone → no stale lease left on screen', async () => {
   const screen = render(<TenantLeaseScreen />);
-  await waitFor(() => expect(screen.getByTestId('tenant-lease-sign')).toBeTruthy());
+  await waitForId(screen, 'tenant-lease-sign');
 
-  (supabase.from as jest.Mock).mockReturnValue(
+  fromMock().mockReturnValue(
     query({ data: null, error: { code: 'PGRST116', message: 'no rows' } })
   );
-  await act(async () => {
-    mockRefocus();
-  });
+  await refocus();
 
   await waitFor(() => expect(screen.getByText('No Active Lease')).toBeTruthy());
   expect(screen.queryByTestId('tenant-lease-sign')).toBeNull();
   expect(screen.queryByText('Sea View')).toBeNull();
 
   // shown again once the owner sends a lease → straight to it, no error flash
-  (supabase.from as jest.Mock).mockReturnValue(query({ data: LEASE, error: null }));
-  await act(async () => {
-    mockRefocus();
-  });
-  await waitFor(() => expect(screen.getByTestId('tenant-lease-sign')).toBeTruthy());
+  fromMock().mockReturnValue(query({ data: LEASE, error: null }));
+  await refocus();
+  await waitForId(screen, 'tenant-lease-sign');
   expect(screen.queryByText(/Failed to load lease/)).toBeNull();
 });
 
@@ -239,13 +277,11 @@ it('CT7-075: overlapping reloads — a slow older answer never brings back the o
     releaseSlow = resolve;
   });
   // first load (mount) is slow and answers with the old lease; the reload is fast
-  (supabase.from as jest.Mock)
+  fromMock()
     .mockReturnValueOnce(query(slow))
     .mockReturnValue(query({ data: newPending, error: null }));
   const screen = render(<TenantLeaseScreen />);
-  await act(async () => {
-    mockRefocus();
-  });
+  await refocus();
   await waitFor(() => expect(screen.getByText('2A Datura')).toBeTruthy());
 
   await act(async () => {
@@ -258,27 +294,23 @@ it('CT7-075: overlapping reloads — a slow older answer never brings back the o
 });
 
 it('CT7-075: a reload that brings another lease closes the signature pad and never signs it', async () => {
-  (checkTenantProfileCompleteness as jest.Mock).mockResolvedValue({
+  gateMock().mockResolvedValue({
     status: 'ok',
     complete: true,
     missing: [],
   });
   const screen = await pressSign();
-  await waitFor(() => expect(screen.getByTestId('signature-modal')).toBeTruthy());
+  await waitForId(screen, 'signature-modal');
 
   const other = { ...LEASE, id: 'lease-2', property: { ...LEASE.property, title: '2A Datura' } };
-  (supabase.from as jest.Mock).mockReturnValue(query({ data: other, error: null }));
-  await act(async () => {
-    mockRefocus();
-  });
+  fromMock().mockReturnValue(query({ data: other, error: null }));
+  await refocus();
   await waitFor(() => expect(screen.getByText('2A Datura')).toBeTruthy());
   expect(screen.queryByTestId('signature-modal')).toBeNull();
 
   // the pad's save handler as of now (the screen re-rendered with lease-2)
   // must not put the signature on a lease the tenant never opened the pad for
-  await act(async () => {
-    await mockSignatureOnSave!('data:image/png;base64,AAAA');
-  });
+  await save();
   expect(uploadSignature).not.toHaveBeenCalled();
 });
 
@@ -300,64 +332,46 @@ const NEW = { ...LEASE, id: 'lease-new', property: { ...LEASE.property, title: '
 const COMPLETE = { status: 'ok', complete: true, missing: [] };
 
 it('CT7-075: while a reload is pending, Sign does nothing (no gate, no pad)', async () => {
-  (checkTenantProfileCompleteness as jest.Mock).mockResolvedValue(COMPLETE);
+  gateMock().mockResolvedValue(COMPLETE);
   const screen = render(<TenantLeaseScreen />);
-  await waitFor(() => expect(screen.getByTestId('tenant-lease-sign')).toBeTruthy());
+  await waitForId(screen, 'tenant-lease-sign');
 
   const pending = deferred();
-  (supabase.from as jest.Mock).mockReturnValue(query(pending.promise));
-  await act(async () => {
-    mockRefocus();
-  });
-  await act(async () => {
-    fireEvent.press(screen.getByTestId('tenant-lease-sign'));
-  });
+  fromMock().mockReturnValue(query(pending.promise));
+  await refocus();
+  await press(screen, 'tenant-lease-sign');
   expect(checkTenantProfileCompleteness).not.toHaveBeenCalled();
   expect(screen.queryByTestId('signature-modal')).toBeNull();
 
   // once the reload answers, signing works again
-  await act(async () => {
-    pending.resolve({ data: LEASE, error: null });
-    await pending.promise;
-  });
-  await act(async () => {
-    fireEvent.press(screen.getByTestId('tenant-lease-sign'));
-  });
-  await waitFor(() => expect(screen.getByTestId('signature-modal')).toBeTruthy());
+  await settle(pending, { data: LEASE, error: null });
+  await press(screen, 'tenant-lease-sign');
+  await waitForId(screen, 'signature-modal');
 });
 
 it('CT7-075: a profile check that finishes after the lease was replaced opens no pad', async () => {
   const gate = deferred();
-  (checkTenantProfileCompleteness as jest.Mock).mockReturnValue(gate.promise);
-  (supabase.from as jest.Mock).mockReturnValue(query({ data: OLD, error: null }));
+  gateMock().mockReturnValue(gate.promise);
+  fromMock().mockReturnValue(query({ data: OLD, error: null }));
   const screen = render(<TenantLeaseScreen />);
-  await waitFor(() => expect(screen.getByTestId('tenant-lease-sign')).toBeTruthy());
-  await act(async () => {
-    fireEvent.press(screen.getByTestId('tenant-lease-sign'));
-  });
+  await waitForId(screen, 'tenant-lease-sign');
+  await press(screen, 'tenant-lease-sign');
 
-  (supabase.from as jest.Mock).mockReturnValue(query({ data: NEW, error: null }));
-  await act(async () => {
-    mockRefocus();
-  });
+  fromMock().mockReturnValue(query({ data: NEW, error: null }));
+  await refocus();
   await waitFor(() => expect(screen.getByText('2A Datura')).toBeTruthy());
 
-  await act(async () => {
-    gate.resolve(COMPLETE);
-    await gate.promise;
-  });
+  await settle(gate, COMPLETE);
   expect(screen.queryByTestId('signature-modal')).toBeNull();
 });
 
 it('CT7-075: a slow older reload that fails shows no error over the newer lease', async () => {
   const slow = deferred();
-  (supabase.from as jest.Mock)
+  fromMock()
     .mockReturnValueOnce(query(slow.promise))
     .mockReturnValue(query({ data: NEW, error: null }));
   const screen = render(<TenantLeaseScreen />);
-  await act(async () => {
-    mockRefocus();
-  });
+  await refocus();
   await waitFor(() => expect(screen.getByText('2A Datura')).toBeTruthy());
 
   await act(async () => {
@@ -370,63 +384,43 @@ it('CT7-075: a slow older reload that fails shows no error over the newer lease'
 });
 
 it('CT7-075: the old lease wording failing after a reload raises no alert and shows nothing', async () => {
-  (supabase.from as jest.Mock).mockReturnValue(query({ data: OLD, error: null }));
+  fromMock().mockReturnValue(query({ data: OLD, error: null }));
   const screen = render(<TenantLeaseScreen />);
   await waitFor(() => expect(screen.getByTestId('tenant-lease-read-full')).toBeTruthy());
 
   const wording = deferred();
-  (supabase.from as jest.Mock).mockReturnValue(query(wording.promise));
-  await act(async () => {
-    fireEvent.press(screen.getByTestId('tenant-lease-read-full'));
-  });
+  fromMock().mockReturnValue(query(wording.promise));
+  await press(screen, 'tenant-lease-read-full');
 
-  (supabase.from as jest.Mock).mockReturnValue(query({ data: NEW, error: null }));
-  await act(async () => {
-    mockRefocus();
-  });
+  fromMock().mockReturnValue(query({ data: NEW, error: null }));
+  await refocus();
   await waitFor(() => expect(screen.getByText('2A Datura')).toBeTruthy());
 
-  await act(async () => {
-    wording.resolve({ data: null, error: { message: 'boom' } });
-    await wording.promise;
-  });
+  await settle(wording, { data: null, error: { message: 'boom' } });
   expect(alertSpy).not.toHaveBeenCalled();
   expect(screen.queryByTestId('tenant-lease-full-close')).toBeNull();
 });
 
 it('CT7-075: reloading from "No Active Lease" keeps that screen until the answer — no error flash', async () => {
-  (supabase.from as jest.Mock).mockReturnValue(
+  fromMock().mockReturnValue(
     query({ data: null, error: { code: 'PGRST116', message: 'no rows' } })
   );
   const screen = render(<TenantLeaseScreen />);
   await waitFor(() => expect(screen.getByText('No Active Lease')).toBeTruthy());
 
   const pending = deferred();
-  (supabase.from as jest.Mock).mockReturnValue(query(pending.promise));
-  await act(async () => {
-    mockRefocus();
-  });
+  fromMock().mockReturnValue(query(pending.promise));
+  await refocus();
   expect(screen.getByText('No Active Lease')).toBeTruthy();
   expect(screen.queryByText(/Failed to load lease/)).toBeNull();
 
-  await act(async () => {
-    pending.resolve({ data: NEW, error: null });
-    await pending.promise;
-  });
-  await waitFor(() => expect(screen.getByTestId('tenant-lease-sign')).toBeTruthy());
+  await settle(pending, { data: NEW, error: null });
+  await waitForId(screen, 'tenant-lease-sign');
 });
 
 it('CT7-075: the "signed" alert reload and a focus reload overlap — the latest answer wins', async () => {
-  (checkTenantProfileCompleteness as jest.Mock).mockResolvedValue(COMPLETE);
-  (uploadSignature as jest.Mock).mockResolvedValue('signatures/lease-1.png');
-  (notificationsApi as unknown as { sendNotification: jest.Mock }).sendNotification = jest
-    .fn()
-    .mockResolvedValue(undefined);
-  const screen = await pressSign();
-  await waitFor(() => expect(screen.getByTestId('signature-modal')).toBeTruthy());
-  await act(async () => {
-    await mockSignatureOnSave!('data:image/png;base64,AAAA');
-  });
+  const { screen } = await openPad();
+  await save();
   const okButton = alertSpy.mock.calls
     .flatMap((c) => (c[2] as { text: string; onPress?: () => void }[] | undefined) ?? [])
     .find((b) => b.text === 'OK' && b.onPress);
@@ -439,21 +433,16 @@ it('CT7-075: the "signed" alert reload and a focus reload overlap — the latest
     status: 'pending_owner_signature',
     property: { ...LEASE.property, title: 'Signed Lease' },
   };
-  (supabase.from as jest.Mock)
+  fromMock()
     .mockReturnValueOnce(query(slow.promise))
     .mockReturnValue(query({ data: signed, error: null }));
   await act(async () => {
     okButton!.onPress!();
   });
-  await act(async () => {
-    mockRefocus();
-  });
+  await refocus();
   await waitFor(() => expect(screen.getByText('Signed Lease')).toBeTruthy());
 
-  await act(async () => {
-    slow.resolve({ data: LEASE, error: null });
-    await slow.promise;
-  });
+  await settle(slow, { data: LEASE, error: null });
   expect(screen.getByText('Signed Lease')).toBeTruthy();
   expect(screen.queryByTestId('tenant-lease-sign')).toBeNull();
 });
@@ -468,23 +457,16 @@ const SIGNED_SAME = {
 
 it('CT7-075: same lease reloaded as signed during the profile check → no pad', async () => {
   const gate = deferred();
-  (checkTenantProfileCompleteness as jest.Mock).mockReturnValue(gate.promise);
+  gateMock().mockReturnValue(gate.promise);
   const screen = render(<TenantLeaseScreen />);
-  await waitFor(() => expect(screen.getByTestId('tenant-lease-sign')).toBeTruthy());
-  await act(async () => {
-    fireEvent.press(screen.getByTestId('tenant-lease-sign'));
-  });
+  await waitForId(screen, 'tenant-lease-sign');
+  await press(screen, 'tenant-lease-sign');
 
-  (supabase.from as jest.Mock).mockReturnValue(query({ data: SIGNED_SAME, error: null }));
-  await act(async () => {
-    mockRefocus();
-  });
+  fromMock().mockReturnValue(query({ data: SIGNED_SAME, error: null }));
+  await refocus();
   await waitFor(() => expect(screen.getByText('Already Signed')).toBeTruthy());
 
-  await act(async () => {
-    gate.resolve(COMPLETE);
-    await gate.promise;
-  });
+  await settle(gate, COMPLETE);
   expect(screen.queryByTestId('signature-modal')).toBeNull();
 });
 
@@ -493,76 +475,49 @@ it('CT7-075: same lease reloaded while its wording loads → the old wording is 
   await waitFor(() => expect(screen.getByTestId('tenant-lease-read-full')).toBeTruthy());
 
   const wording = deferred();
-  (supabase.from as jest.Mock).mockReturnValue(query(wording.promise));
-  await act(async () => {
-    fireEvent.press(screen.getByTestId('tenant-lease-read-full'));
-  });
-  (supabase.from as jest.Mock).mockReturnValue(query({ data: LEASE, error: null }));
-  await act(async () => {
-    mockRefocus();
-  });
-  await waitFor(() => expect(screen.getByTestId('tenant-lease-sign')).toBeTruthy());
+  fromMock().mockReturnValue(query(wording.promise));
+  await press(screen, 'tenant-lease-read-full');
+  fromMock().mockReturnValue(query({ data: LEASE, error: null }));
+  await refocus();
+  await waitForId(screen, 'tenant-lease-sign');
 
-  await act(async () => {
-    wording.resolve({ data: LEASE, error: null });
-    await wording.promise;
-  });
+  await settle(wording, { data: LEASE, error: null });
   expect(screen.queryByTestId('tenant-lease-full-close')).toBeNull();
   expect(alertSpy).not.toHaveBeenCalled();
 });
 
 it('CT7-075: same lease reloaded as signed while the pad is open → pad closes, nothing is signed', async () => {
-  (checkTenantProfileCompleteness as jest.Mock).mockResolvedValue(COMPLETE);
+  gateMock().mockResolvedValue(COMPLETE);
   const screen = await pressSign();
-  await waitFor(() => expect(screen.getByTestId('signature-modal')).toBeTruthy());
+  await waitForId(screen, 'signature-modal');
 
-  (supabase.from as jest.Mock).mockReturnValue(query({ data: SIGNED_SAME, error: null }));
-  await act(async () => {
-    mockRefocus();
-  });
+  fromMock().mockReturnValue(query({ data: SIGNED_SAME, error: null }));
+  await refocus();
   await waitFor(() => expect(screen.getByText('Already Signed')).toBeTruthy());
   expect(screen.queryByTestId('signature-modal')).toBeNull();
 
-  await act(async () => {
-    await mockSignatureOnSave!('data:image/png;base64,AAAA');
-  });
+  await save();
   expect(uploadSignature).not.toHaveBeenCalled();
 });
 
 it('CT7-075: an older reload finishing while a newer one is pending leaves Sign blocked', async () => {
-  (checkTenantProfileCompleteness as jest.Mock).mockResolvedValue(COMPLETE);
+  gateMock().mockResolvedValue(COMPLETE);
   const screen = render(<TenantLeaseScreen />);
-  await waitFor(() => expect(screen.getByTestId('tenant-lease-sign')).toBeTruthy());
+  await waitForId(screen, 'tenant-lease-sign');
 
   const older = deferred();
   const newer = deferred();
-  (supabase.from as jest.Mock)
-    .mockReturnValueOnce(query(older.promise))
-    .mockReturnValueOnce(query(newer.promise));
-  await act(async () => {
-    mockRefocus();
-  });
-  await act(async () => {
-    mockRefocus();
-  });
-  await act(async () => {
-    older.resolve({ data: LEASE, error: null });
-    await older.promise;
-  });
-  await act(async () => {
-    fireEvent.press(screen.getByTestId('tenant-lease-sign'));
-  });
+  fromMock().mockReturnValueOnce(query(older.promise)).mockReturnValueOnce(query(newer.promise));
+  await refocus();
+  await refocus();
+  await settle(older, { data: LEASE, error: null });
+  await press(screen, 'tenant-lease-sign');
   expect(checkTenantProfileCompleteness).not.toHaveBeenCalled();
   expect(screen.queryByTestId('signature-modal')).toBeNull();
 
-  await act(async () => {
-    newer.resolve({ data: LEASE, error: null });
-    await newer.promise;
-  });
-  await act(async () => {
-    fireEvent.press(screen.getByTestId('tenant-lease-sign'));
-  });
-  await waitFor(() => expect(screen.getByTestId('signature-modal')).toBeTruthy());
+  await settle(newer, { data: LEASE, error: null });
+  await press(screen, 'tenant-lease-sign');
+  await waitForId(screen, 'signature-modal');
 });
 
 // ── CT7-075 SA round 4: the signature write itself ──
@@ -594,23 +549,19 @@ function recordingQuery(result: unknown, calls: { update: unknown[]; eq: unknown
 }
 
 it('CT7-075: a reload answering while the signature uploads → the lease is not updated', async () => {
-  (checkTenantProfileCompleteness as jest.Mock).mockResolvedValue(COMPLETE);
+  gateMock().mockResolvedValue(COMPLETE);
   const upload = deferred<string>();
   (uploadSignature as jest.Mock).mockReturnValue(upload.promise);
   const screen = await pressSign();
-  await waitFor(() => expect(screen.getByTestId('signature-modal')).toBeTruthy());
+  await waitForId(screen, 'signature-modal');
 
   const calls = { update: [] as unknown[], eq: [] as unknown[][] };
-  (supabase.from as jest.Mock).mockReturnValue(
-    recordingQuery({ data: SIGNED_SAME, error: null }, calls)
-  );
+  fromMock().mockReturnValue(recordingQuery({ data: SIGNED_SAME, error: null }, calls));
   let saving: Promise<void> = Promise.resolve();
   await act(async () => {
     saving = mockSignatureOnSave!('data:image/png;base64,AAAA');
   });
-  await act(async () => {
-    mockRefocus();
-  });
+  await refocus();
   await waitFor(() => expect(screen.getByText('Already Signed')).toBeTruthy());
 
   await act(async () => {
@@ -623,20 +574,15 @@ it('CT7-075: a reload answering while the signature uploads → the lease is not
 });
 
 it('CT7-075: the signature write only matches a lease still awaiting the tenant; no match → not "signed"', async () => {
-  (checkTenantProfileCompleteness as jest.Mock).mockResolvedValue(COMPLETE);
-  (uploadSignature as jest.Mock).mockResolvedValue('signatures/lease-1.png');
-  const screen = await pressSign();
-  await waitFor(() => expect(screen.getByTestId('signature-modal')).toBeTruthy());
+  const { screen } = await openPad();
 
   // the database matched no row: the lease changed on the server meanwhile
   const calls = { update: [] as unknown[], eq: [] as unknown[][] };
-  (supabase.from as jest.Mock)
+  fromMock()
     .mockReturnValueOnce(recordingQuery({ data: [], error: null }, calls)) // the update
-    .mockReturnValueOnce(query({ data: [], error: null })) // the check: not our signature
+    .mockReturnValueOnce(noRow()) // the check: not our signature
     .mockReturnValue(query({ data: SIGNED_SAME, error: null })); // the reload
-  await act(async () => {
-    await mockSignatureOnSave!('data:image/png;base64,AAAA');
-  });
+  await save();
   expect(calls.update).toHaveLength(1);
   expect(calls.eq).toEqual(
     expect.arrayContaining([
@@ -644,26 +590,20 @@ it('CT7-075: the signature write only matches a lease still awaiting the tenant;
       ['status', 'pending_tenant_signature'],
     ])
   );
-  expect(alertSpy).toHaveBeenCalledWith('Lease changed', expect.any(String));
-  expect(alertSpy).not.toHaveBeenCalledWith('Success', expect.anything(), expect.anything());
+  expectLeaseChanged();
+  expectNoSuccess();
 });
 
 // ── CT7-075 GitHub SA (khadeejahdreamcode) on 1c850d0 ──
 
 it('CT7-075: first save committed but its answer was lost → retry finds our signature → "signed", not "Lease changed"', async () => {
-  (checkTenantProfileCompleteness as jest.Mock).mockResolvedValue(COMPLETE);
-  (uploadSignature as jest.Mock).mockResolvedValue('signatures/lease-1.png');
-  (notificationsApi as unknown as { sendNotification: jest.Mock }).sendNotification = jest
-    .fn()
-    .mockResolvedValue(undefined);
-  const screen = await pressSign();
-  await waitFor(() => expect(screen.getByTestId('signature-modal')).toBeTruthy());
+  const { screen } = await openPad();
 
-  (supabase.from as jest.Mock)
+  fromMock()
     // try 1: saved on the server, but the answer is lost
-    .mockReturnValueOnce(query({ data: null, error: { message: 'Network request failed' } }))
+    .mockReturnValueOnce(query(LOST))
     // try 2: no row still awaits the tenant
-    .mockReturnValueOnce(query({ data: [], error: null }))
+    .mockReturnValueOnce(noRow())
     // reconcile: the lease carries our signature
     .mockReturnValueOnce(
       query({
@@ -675,9 +615,7 @@ it('CT7-075: first save committed but its answer was lost → retry finds our si
         error: null,
       })
     );
-  await act(async () => {
-    await mockSignatureOnSave!('data:image/png;base64,AAAA');
-  });
+  await save();
   expect(alertSpy).toHaveBeenCalledWith(
     'Success',
     expect.stringMatching(/signed/i),
@@ -687,41 +625,32 @@ it('CT7-075: first save committed but its answer was lost → retry finds our si
 }, 15000);
 
 it('CT7-075: the old lease wording still loading does not block reading the new lease', async () => {
-  (supabase.from as jest.Mock).mockReturnValue(query({ data: OLD, error: null }));
+  fromMock().mockReturnValue(query({ data: OLD, error: null }));
   const screen = render(<TenantLeaseScreen />);
   await waitFor(() => expect(screen.getByTestId('tenant-lease-read-full')).toBeTruthy());
 
   const hung = deferred(); // the old wording request never answers in time
-  (supabase.from as jest.Mock).mockReturnValueOnce(query(hung.promise));
-  await act(async () => {
-    fireEvent.press(screen.getByTestId('tenant-lease-read-full'));
-  });
+  fromMock().mockReturnValueOnce(query(hung.promise));
+  await press(screen, 'tenant-lease-read-full');
 
-  (supabase.from as jest.Mock).mockReturnValue(query({ data: NEW, error: null }));
-  await act(async () => {
-    mockRefocus();
-  });
+  fromMock().mockReturnValue(query({ data: NEW, error: null }));
+  await refocus();
   await waitFor(() => expect(screen.getByText('2A Datura')).toBeTruthy());
 
-  await act(async () => {
-    fireEvent.press(screen.getByTestId('tenant-lease-read-full'));
-  });
+  await press(screen, 'tenant-lease-read-full');
   await waitFor(() => expect(screen.getByTestId('tenant-lease-full-close')).toBeTruthy());
 
   // the old request answering late neither closes nor replaces it
-  await act(async () => {
-    hung.resolve({ data: OLD, error: null });
-    await hung.promise;
-  });
+  await settle(hung, { data: OLD, error: null });
   expect(screen.getByTestId('tenant-lease-full-close')).toBeTruthy();
 });
 
 it('CT7-075: signature uploading → a reload starts and FAILS → upload finishes → the lease is not updated', async () => {
-  (checkTenantProfileCompleteness as jest.Mock).mockResolvedValue(COMPLETE);
+  gateMock().mockResolvedValue(COMPLETE);
   const upload = deferred<string>();
   (uploadSignature as jest.Mock).mockReturnValue(upload.promise);
   const screen = await pressSign();
-  await waitFor(() => expect(screen.getByTestId('signature-modal')).toBeTruthy());
+  await waitForId(screen, 'signature-modal');
 
   const calls = { update: [] as unknown[], eq: [] as unknown[][] };
   let saving: Promise<void> = Promise.resolve();
@@ -729,12 +658,8 @@ it('CT7-075: signature uploading → a reload starts and FAILS → upload finish
     saving = mockSignatureOnSave!('data:image/png;base64,AAAA');
   });
   // the reload fails: nothing new is shown, the old lease stays on screen
-  (supabase.from as jest.Mock).mockReturnValue(
-    recordingQuery({ data: null, error: { message: 'Network request failed' } }, calls)
-  );
-  await act(async () => {
-    mockRefocus();
-  });
+  fromMock().mockReturnValue(recordingQuery(LOST, calls));
+  await refocus();
   await waitFor(() => expect(screen.getByText(/Failed to load lease/)).toBeTruthy());
 
   await act(async () => {
@@ -747,18 +672,12 @@ it('CT7-075: signature uploading → a reload starts and FAILS → upload finish
 // ── CT7-075 GitHub SA on e21bfc4: reconciling the signature write ──
 
 it('CT7-075: the check after a no-match save fails → it retries, and finds the signature saved', async () => {
-  (checkTenantProfileCompleteness as jest.Mock).mockResolvedValue(COMPLETE);
-  (uploadSignature as jest.Mock).mockResolvedValue('signatures/lease-1.png');
-  (notificationsApi as unknown as { sendNotification: jest.Mock }).sendNotification = jest
-    .fn()
-    .mockResolvedValue(undefined);
-  const screen = await pressSign();
-  await waitFor(() => expect(screen.getByTestId('signature-modal')).toBeTruthy());
+  const { screen } = await openPad();
 
-  (supabase.from as jest.Mock)
-    .mockReturnValueOnce(query({ data: [], error: null })) // try 1: no row matched
-    .mockReturnValueOnce(query({ data: null, error: { message: 'Network request failed' } })) // check fails
-    .mockReturnValueOnce(query({ data: [], error: null })) // try 2: no row matched
+  fromMock()
+    .mockReturnValueOnce(noRow()) // try 1: no row matched
+    .mockReturnValueOnce(query(LOST)) // check fails
+    .mockReturnValueOnce(noRow()) // try 2: no row matched
     .mockReturnValueOnce(
       query({
         data: {
@@ -769,9 +688,7 @@ it('CT7-075: the check after a no-match save fails → it retries, and finds the
         error: null,
       })
     ); // check: our signature is there
-  await act(async () => {
-    await mockSignatureOnSave!('data:image/png;base64,AAAA');
-  });
+  await save();
   expect(alertSpy).toHaveBeenCalledWith(
     'Success',
     expect.stringMatching(/signed/i),
@@ -781,13 +698,10 @@ it('CT7-075: the check after a no-match save fails → it retries, and finds the
 });
 
 it('CT7-075: the lease really changed → "Lease changed" and the screen reloads it (no old Sign button left)', async () => {
-  (checkTenantProfileCompleteness as jest.Mock).mockResolvedValue(COMPLETE);
-  (uploadSignature as jest.Mock).mockResolvedValue('signatures/lease-1.png');
-  const screen = await pressSign();
-  await waitFor(() => expect(screen.getByTestId('signature-modal')).toBeTruthy());
+  const { screen } = await openPad();
 
-  (supabase.from as jest.Mock)
-    .mockReturnValueOnce(query({ data: [], error: null })) // no row matched
+  fromMock()
+    .mockReturnValueOnce(noRow()) // no row matched
     .mockReturnValueOnce(
       query({
         data: { status: 'pending_owner_signature', tenant_signature_url: 'other.png' },
@@ -795,47 +709,36 @@ it('CT7-075: the lease really changed → "Lease changed" and the screen reloads
       })
     ) // someone else's change
     .mockReturnValue(query({ data: SIGNED_SAME, error: null })); // the reload
-  await act(async () => {
-    await mockSignatureOnSave!('data:image/png;base64,AAAA');
-  });
-  expect(alertSpy).toHaveBeenCalledWith('Lease changed', expect.any(String));
+  await save();
+  expectLeaseChanged();
   await waitFor(() => expect(screen.getByText('Already Signed')).toBeTruthy());
   expect(screen.queryByTestId('tenant-lease-sign')).toBeNull();
 });
 
 it('CT7-075: leaving the screen during the profile check → coming back opens no pad', async () => {
   const gate = deferred();
-  (checkTenantProfileCompleteness as jest.Mock).mockReturnValue(gate.promise);
+  gateMock().mockReturnValue(gate.promise);
   const screen = render(<TenantLeaseScreen />);
-  await waitFor(() => expect(screen.getByTestId('tenant-lease-sign')).toBeTruthy());
-  await act(async () => {
-    fireEvent.press(screen.getByTestId('tenant-lease-sign'));
-  });
-  await act(async () => {
-    mockBlur();
-  });
-  await act(async () => {
-    gate.resolve(COMPLETE);
-    await gate.promise;
-  });
+  await waitForId(screen, 'tenant-lease-sign');
+  await press(screen, 'tenant-lease-sign');
+  await blur();
+  await settle(gate, COMPLETE);
   expect(screen.queryByTestId('signature-modal')).toBeNull();
 });
 
 it('CT7-075: leaving the screen while the signature uploads → no update, no alert, no reload', async () => {
-  (checkTenantProfileCompleteness as jest.Mock).mockResolvedValue(COMPLETE);
+  gateMock().mockResolvedValue(COMPLETE);
   const upload = deferred<string>();
   (uploadSignature as jest.Mock).mockReturnValue(upload.promise);
   const screen = await pressSign();
-  await waitFor(() => expect(screen.getByTestId('signature-modal')).toBeTruthy());
+  await waitForId(screen, 'signature-modal');
 
   let saving: Promise<void> = Promise.resolve();
   await act(async () => {
     saving = mockSignatureOnSave!('data:image/png;base64,AAAA');
   });
-  await act(async () => {
-    mockBlur();
-  });
-  (supabase.from as jest.Mock).mockClear();
+  await blur();
+  fromMock().mockClear();
   await act(async () => {
     upload.resolve('signatures/lease-1.png');
     await saving;
@@ -849,43 +752,28 @@ it('CT7-075: leaving the screen while a reload is in flight → its late answer 
   await waitFor(() => expect(screen.getByText('Sea View')).toBeTruthy());
 
   const late = deferred();
-  (supabase.from as jest.Mock).mockReturnValue(query(late.promise));
-  await act(async () => {
-    mockRefocus();
-  });
-  await act(async () => {
-    mockBlur();
-  });
-  await act(async () => {
-    late.resolve({ data: NEW, error: null });
-    await late.promise;
-  });
+  fromMock().mockReturnValue(query(late.promise));
+  await refocus();
+  await blur();
+  await settle(late, { data: NEW, error: null });
   expect(screen.queryByText('2A Datura')).toBeNull();
 });
 
 it('CT7-075: the signature pad stays closed until the profile check says "sign"', async () => {
   const gate = deferred();
-  (checkTenantProfileCompleteness as jest.Mock).mockReturnValue(gate.promise);
+  gateMock().mockReturnValue(gate.promise);
   const screen = render(<TenantLeaseScreen />);
-  await waitFor(() => expect(screen.getByTestId('tenant-lease-sign')).toBeTruthy());
-  await act(async () => {
-    fireEvent.press(screen.getByTestId('tenant-lease-sign'));
-  });
+  await waitForId(screen, 'tenant-lease-sign');
+  await press(screen, 'tenant-lease-sign');
   expect(screen.queryByTestId('signature-modal')).toBeNull();
-  await act(async () => {
-    gate.resolve(COMPLETE);
-    await gate.promise;
-  });
-  await waitFor(() => expect(screen.getByTestId('signature-modal')).toBeTruthy());
+  await settle(gate, COMPLETE);
+  await waitForId(screen, 'signature-modal');
 });
 
 // ── CT7-075 GitHub SA on b2945f1: a superseded save never touches the screen ──
 
 async function staleSaveScenario(pendingStep: 'update' | 'check') {
-  (checkTenantProfileCompleteness as jest.Mock).mockResolvedValue(COMPLETE);
-  (uploadSignature as jest.Mock).mockResolvedValue('signatures/lease-1.png');
-  const screen = await pressSign();
-  await waitFor(() => expect(screen.getByTestId('signature-modal')).toBeTruthy());
+  const { screen } = await openPad();
 
   const pending = deferred();
   const conflict = {
@@ -900,7 +788,7 @@ async function staleSaveScenario(pendingStep: 'update' | 'check') {
       .mockReturnValueOnce(query(conflict)); // the old save's check
   } else {
     from
-      .mockReturnValueOnce(query({ data: [], error: null })) // the update: no row
+      .mockReturnValueOnce(noRow()) // the update: no row
       .mockReturnValueOnce(query(pending.promise)) // the check, still pending
       .mockReturnValueOnce(query({ data: NEW, error: null })); // the reload
   }
@@ -911,14 +799,10 @@ async function staleSaveScenario(pendingStep: 'update' | 'check') {
     saving = mockSignatureOnSave!('data:image/png;base64,AAAA');
   });
   // the screen moves on to the new lease and the tenant opens its pad
-  await act(async () => {
-    mockRefocus();
-  });
+  await refocus();
   await waitFor(() => expect(screen.getByText('2A Datura')).toBeTruthy());
-  await act(async () => {
-    fireEvent.press(screen.getByTestId('tenant-lease-sign'));
-  });
-  await waitFor(() => expect(screen.getByTestId('signature-modal')).toBeTruthy());
+  await press(screen, 'tenant-lease-sign');
+  await waitForId(screen, 'signature-modal');
   alertSpy.mockClear();
   from.mockClear();
 
@@ -945,17 +829,12 @@ it('CT7-075: screen moves on while the old save CHECK is pending → no alert, n
 });
 
 it('CT7-075: save committed but its answer lost, then the tenant leaves → the retry still confirms it and the owner is told, silently', async () => {
-  (checkTenantProfileCompleteness as jest.Mock).mockResolvedValue(COMPLETE);
-  (uploadSignature as jest.Mock).mockResolvedValue('signatures/lease-1.png');
-  const notify = jest.fn().mockResolvedValue(undefined);
-  (notificationsApi as unknown as { sendNotification: jest.Mock }).sendNotification = notify;
-  const screen = await pressSign();
-  await waitFor(() => expect(screen.getByTestId('signature-modal')).toBeTruthy());
+  const { screen, notify } = await openPad();
 
   const firstTry = deferred();
-  (supabase.from as jest.Mock)
+  fromMock()
     .mockReturnValueOnce(query(firstTry.promise)) // try 1: committed, answer lost
-    .mockReturnValueOnce(query({ data: [], error: null })) // try 2: no row awaits the tenant
+    .mockReturnValueOnce(noRow()) // try 2: no row awaits the tenant
     .mockReturnValueOnce(
       query({
         data: {
@@ -972,11 +851,9 @@ it('CT7-075: save committed but its answer lost, then the tenant leaves → the 
     saving = mockSignatureOnSave!('data:image/png;base64,AAAA');
   });
   await act(async () => {
-    firstTry.resolve({ data: null, error: { message: 'Network request failed' } });
+    firstTry.resolve(LOST);
   });
-  await act(async () => {
-    mockBlur(); // the tenant leaves during the retry pause
-  });
+  await blur();
   alertSpy.mockClear();
   await act(async () => {
     await saving;
@@ -989,21 +866,16 @@ it('CT7-075: save committed but its answer lost, then the tenant leaves → the 
 }, 15000);
 
 it('CT7-075: our signature landed but the lease was cancelled since → not "signed", owner not told, lease reloaded', async () => {
-  (checkTenantProfileCompleteness as jest.Mock).mockResolvedValue(COMPLETE);
-  (uploadSignature as jest.Mock).mockResolvedValue('signatures/lease-1.png');
-  const notify = jest.fn().mockResolvedValue(undefined);
-  (notificationsApi as unknown as { sendNotification: jest.Mock }).sendNotification = notify;
-  const screen = await pressSign();
-  await waitFor(() => expect(screen.getByTestId('signature-modal')).toBeTruthy());
+  const { screen, notify } = await openPad();
 
   const cancelled = {
     ...LEASE,
     status: 'cancelled',
     property: { ...LEASE.property, title: 'Cancelled Lease' },
   };
-  (supabase.from as jest.Mock)
-    .mockReturnValueOnce(query({ data: null, error: { message: 'Network request failed' } })) // try 1: answer lost
-    .mockReturnValueOnce(query({ data: [], error: null })) // try 2: no row awaits the tenant
+  fromMock()
+    .mockReturnValueOnce(query(LOST)) // try 1: answer lost
+    .mockReturnValueOnce(noRow()) // try 2: no row awaits the tenant
     .mockReturnValueOnce(
       query({
         data: {
@@ -1015,26 +887,19 @@ it('CT7-075: our signature landed but the lease was cancelled since → not "sig
       })
     ) // check: ours, but cancelled
     .mockReturnValue(query({ data: cancelled, error: null })); // the reload
-  await act(async () => {
-    await mockSignatureOnSave!('data:image/png;base64,AAAA');
-  });
+  await save();
   expect(notify).not.toHaveBeenCalled();
-  expect(alertSpy).not.toHaveBeenCalledWith('Success', expect.anything(), expect.anything());
-  expect(alertSpy).toHaveBeenCalledWith('Lease changed', expect.any(String));
+  expectNoSuccess();
+  expectLeaseChanged();
   await waitFor(() => expect(screen.getByText('Cancelled Lease')).toBeTruthy());
 }, 15000);
 
 it('CT7-075: our signature landed and the owner activated the lease before the retry → "now active", owner not re-notified', async () => {
-  (checkTenantProfileCompleteness as jest.Mock).mockResolvedValue(COMPLETE);
-  (uploadSignature as jest.Mock).mockResolvedValue('signatures/lease-1.png');
-  const notify = jest.fn().mockResolvedValue(undefined);
-  (notificationsApi as unknown as { sendNotification: jest.Mock }).sendNotification = notify;
-  const screen = await pressSign();
-  await waitFor(() => expect(screen.getByTestId('signature-modal')).toBeTruthy());
+  const { screen, notify } = await openPad();
 
-  (supabase.from as jest.Mock)
-    .mockReturnValueOnce(query({ data: null, error: { message: 'Network request failed' } })) // try 1: answer lost
-    .mockReturnValueOnce(query({ data: [], error: null })) // try 2: no row awaits the tenant
+  fromMock()
+    .mockReturnValueOnce(query(LOST)) // try 1: answer lost
+    .mockReturnValueOnce(noRow()) // try 2: no row awaits the tenant
     .mockReturnValueOnce(
       query({
         data: {
@@ -1045,9 +910,7 @@ it('CT7-075: our signature landed and the owner activated the lease before the r
         error: null,
       })
     ); // check: ours, and the owner has signed since
-  await act(async () => {
-    await mockSignatureOnSave!('data:image/png;base64,AAAA');
-  });
+  await save();
   expect(alertSpy).toHaveBeenCalledWith(
     'Success',
     expect.stringMatching(/now active/i),
@@ -1058,26 +921,16 @@ it('CT7-075: our signature landed and the owner activated the lease before the r
 }, 15000);
 
 it('CT7-075: "signed" alert OK tapped after the screen moved on → no reload', async () => {
-  (checkTenantProfileCompleteness as jest.Mock).mockResolvedValue(COMPLETE);
-  (uploadSignature as jest.Mock).mockResolvedValue('signatures/lease-1.png');
-  (notificationsApi as unknown as { sendNotification: jest.Mock }).sendNotification = jest
-    .fn()
-    .mockResolvedValue(undefined);
-  const screen = await pressSign();
-  await waitFor(() => expect(screen.getByTestId('signature-modal')).toBeTruthy());
-  await act(async () => {
-    await mockSignatureOnSave!('data:image/png;base64,AAAA');
-  });
+  const { screen } = await openPad();
+  await save();
   const ok = alertSpy.mock.calls
     .filter((c) => c[0] === 'Success')
     .flatMap((c) => (c[2] as { text: string; onPress?: () => void }[]) ?? [])
     .find((b) => b.text === 'OK');
   expect(ok?.onPress).toBeTruthy();
 
-  await act(async () => {
-    mockBlur(); // the tenant left before tapping OK
-  });
-  (supabase.from as jest.Mock).mockClear();
+  await blur();
+  fromMock().mockClear();
   await act(async () => {
     ok!.onPress!();
   });
@@ -1085,15 +938,10 @@ it('CT7-075: "signed" alert OK tapped after the screen moved on → no reload', 
 });
 
 it('CT7-075: after a lost answer, a signature saved by ANOTHER device (same file, different time) is not taken as ours', async () => {
-  (checkTenantProfileCompleteness as jest.Mock).mockResolvedValue(COMPLETE);
-  (uploadSignature as jest.Mock).mockResolvedValue('signatures/lease-1.png');
-  const notify = jest.fn().mockResolvedValue(undefined);
-  (notificationsApi as unknown as { sendNotification: jest.Mock }).sendNotification = notify;
-  const screen = await pressSign();
-  await waitFor(() => expect(screen.getByTestId('signature-modal')).toBeTruthy());
+  const { screen, notify } = await openPad();
 
-  (supabase.from as jest.Mock)
-    .mockReturnValueOnce(query({ data: [], error: null })) // no row awaits the tenant
+  fromMock()
+    .mockReturnValueOnce(noRow()) // no row awaits the tenant
     .mockReturnValueOnce(
       query({
         data: {
@@ -1105,10 +953,8 @@ it('CT7-075: after a lost answer, a signature saved by ANOTHER device (same file
       })
     )
     .mockReturnValue(query({ data: SIGNED_SAME, error: null })); // the reload
-  await act(async () => {
-    await mockSignatureOnSave!('data:image/png;base64,AAAA');
-  });
-  expect(alertSpy).not.toHaveBeenCalledWith('Success', expect.anything(), expect.anything());
+  await save();
+  expectNoSuccess();
   expect(notify).not.toHaveBeenCalled();
-  expect(alertSpy).toHaveBeenCalledWith('Lease changed', expect.any(String));
+  expectLeaseChanged();
 });
