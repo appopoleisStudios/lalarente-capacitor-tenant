@@ -1727,7 +1727,14 @@ itself worked; the issues below are what followed.
   replacement tenant takes over. CPA s14 requires a reasonable penalty, and
   under common law the landlord must mitigate (re-let), so a reduction or
   waiver is a normal outcome.
+- **Decision (2026-11-28, from the client's build-15 screenshot):** the
+  **tenant chooses the move-out date** (no earlier than the notice period);
+  the **owner, when responding, can change that date and lower or waive the
+  penalty** with a reason. The tenant can never set the fee.
 - **Acceptance criteria:**
+  - [ ] Tenant picks the move-out date on the request screen (date picker, no
+        earlier than today + notice period); owner can change it when
+        accepting, with the tenant notified of the final date.
   - [ ] Owner can lower the penalty (down to R0) while the termination is
         pending or accepted and the penalty is not yet paid, with a required
         reason (e.g. "replacement tenant from 1 Feb").
@@ -1915,6 +1922,32 @@ Found while testing on the Android emulator with a real on-screen keyboard.
   - [x] Visually checked on the Android emulator (release APK): button visible
         with the keyboard up; lifecycle-06 posts a comment with one tap
         (both LC-comments posted; owner inspection steps green).
+
+## CT7-076 🟠 "Apply" offered on a property with a lease already offered; raw database error (tenant) — fixed
+
+- **Reported:** client, build 15, 2026-11-28 — 96 De Waal, "Submit Application" →
+  "Failed to create application: duplicate key value violates unique constraint
+  idx_rental_applications_unique_active".
+- **Today (build 15):** the tenant's 96 De Waal application (7 Nov) is
+  `lease_offered`, with a lease from 17 Nov still `pending_tenant_signature`
+  (the build-11 signing bug, CT7-043). The database allows one open
+  application per property — every status except withdrawn / rejected /
+  expired / cancelled — but the property screen only treated draft /
+  submitted / under_review / approved as open, so it offered "Apply Now", the
+  tenant filled in all four steps, and the raw constraint error was shown.
+- **Fix:** one shared rule (`isOpenApplication`) with exactly the database's
+  closed statuses; any open application blocks Apply on the property screen
+  ("Lease Offered" / "Application Pending") with an explanation and a "View
+  Applications" button; a refusal from the database shows a plain message.
+- **Tests:** `openApplication.test.ts` reads the index's status list from the
+  migrations and fails if the app's list differs; the property screen with a
+  `lease_offered` application shows "Lease Offered" and explains (fails on the
+  old screen); the API turns the database refusal into the plain message
+  (fails on the old API); closed statuses still offer "Apply Now".
+- **Follow-up:** My Lease shows only the newest open lease, so a tenant with
+  two leases awaiting signature (this tenant: 2A Datura and 96 De Waal) can't
+  reach the older one — to be decided (list them, or let the owner withdraw a
+  stale offer).
 
 ## CT7-072 🟠 Lease activation could spin forever on a stuck PDF print (owner, tenant) — fixed
 

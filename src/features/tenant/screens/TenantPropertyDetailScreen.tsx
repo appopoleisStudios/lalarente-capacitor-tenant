@@ -21,6 +21,7 @@ import type { PropertyWithRelations } from '../../properties/api/propertiesApi';
 import { optionLabel } from '@/src/shared/utils/optionLabel';
 import { PROPERTY_TYPE_OPTIONS } from '@/src/features/properties/utils/propertyTypes';
 import { viewingGate, OPEN_VIEWING_STATUSES, type OpenViewing } from '../utils/viewingGate';
+import { isOpenApplication, DUPLICATE_APPLICATION_MESSAGE } from '../utils/openApplication';
 
 import { formatDate } from '../../../shared/utils/format';
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -182,8 +183,9 @@ export default function TenantPropertyDetailScreen() {
           setApplicationStatus(existingApp.status);
           setApplicationId(existingApp.id);
 
-          // Check for pending applications (draft, submitted, under_review)
-          if (['draft', 'submitted', 'under_review'].includes(existingApp.status)) {
+          // CT7-076: any still-open application (same rule as the database's
+          // one-open-application-per-property index) blocks a new one
+          if (isOpenApplication(existingApp.status)) {
             setHasActiveApplication(true);
           }
           // Check for rejected applications within 3 months
@@ -197,10 +199,6 @@ export default function TenantPropertyDetailScreen() {
             } else {
               setHasActiveApplication(false);
             }
-          }
-          // Approved applications - user should not apply again
-          else if (existingApp.status === 'approved') {
-            setHasActiveApplication(true);
           } else {
             setHasActiveApplication(false);
           }
@@ -276,7 +274,17 @@ export default function TenantPropertyDetailScreen() {
       return;
     }
     if (hasActiveApplication) {
-      Alert.alert('Notice', 'You already have a pending application for this property.');
+      if (applicationStatus === 'rejected') {
+        Alert.alert('Notice', 'You can apply for this property again 3 months after a rejection.');
+      } else {
+        Alert.alert('Application in progress', DUPLICATE_APPLICATION_MESSAGE, [
+          { text: 'Not now', style: 'cancel' },
+          {
+            text: 'View Applications',
+            onPress: () => router.push('/(tenant)/application-status' as any),
+          },
+        ]);
+      }
       return;
     }
     if (!gate.canApply) {
@@ -707,7 +715,9 @@ export default function TenantPropertyDetailScreen() {
                       ? 'Cannot Reapply Yet'
                       : applicationStatus === 'approved'
                         ? 'Already Approved'
-                        : 'Application Pending'
+                        : applicationStatus === 'lease_offered'
+                          ? 'Lease Offered'
+                          : 'Application Pending'
                     : !gate.canApply
                       ? 'Apply After Viewing'
                       : 'Apply Now'}
