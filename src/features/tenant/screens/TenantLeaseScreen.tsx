@@ -463,7 +463,7 @@ export default function TenantLeaseScreen() {
         'Success',
         'Lease agreement signed! Waiting for owner to sign.',
         // the OK may be tapped after the screen moved on: reload only if still current
-        [{ text: 'OK', onPress: () => !stale() && loadActiveLease() }]
+        [{ text: 'OK', onPress: () => isCurrentView(view) && loadActiveLease() }]
       );
     } catch (err: any) {
       console.error('Error signing lease:', err);
@@ -493,7 +493,7 @@ export default function TenantLeaseScreen() {
     } finally {
       saving.current = false;
       setActionLoading(false); // no other save can have started meanwhile
-      if (!stale()) setShowSignatureModal(false);
+      if (!stale()) closePad(); // a finished save's pad and session are done
     }
   };
 

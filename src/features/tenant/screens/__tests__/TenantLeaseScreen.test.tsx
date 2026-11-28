@@ -800,3 +800,30 @@ it('CT7-075: pad closed while its signature uploads → the lease is not updated
   expect(supabase.from).not.toHaveBeenCalled();
   expect(alertSpy).not.toHaveBeenCalled();
 });
+
+it('CT7-075: a finished save’s callback run again → no second upload or write (success and failure)', async () => {
+  await openPad();
+  const sameSave = mockSignatureOnSave!;
+  fromMock().mockReturnValue(query({ data: null, error: null }));
+  await save(); // completes
+  expect(uploadSignature).toHaveBeenCalledTimes(1);
+  fromMock().mockClear();
+  await act(async () => {
+    await sameSave('data:image/png;base64,AAAA');
+  });
+  expect(uploadSignature).toHaveBeenCalledTimes(1);
+  expect(supabase.from).not.toHaveBeenCalled();
+
+  // a failed save ends its session too
+  (uploadSignature as jest.Mock).mockReset().mockRejectedValue(new Error('upload failed'));
+  fromMock().mockReturnValue(query({ data: LEASE, error: null }));
+  const { screen } = await openPad();
+  (uploadSignature as jest.Mock).mockReset().mockRejectedValue(new Error('upload failed'));
+  const failedSave = mockSignatureOnSave!;
+  await save();
+  await act(async () => {
+    await failedSave('data:image/png;base64,AAAA');
+  });
+  expect(uploadSignature).toHaveBeenCalledTimes(1);
+  expect(screen.queryByTestId('signature-modal')).toBeNull();
+});
