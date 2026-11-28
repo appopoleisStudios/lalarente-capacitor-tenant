@@ -374,73 +374,30 @@ export default function TenantLeaseScreen() {
     }
 
     if (saving.current) return;
-    saving.current = true;
-    // Identifies THIS save (the file it uploads and the time it writes); the
-    // only proof after a lost answer that the signature on the lease is ours.
-    const signedAt = new Date().toISOString();
-    const isThisSave = (at: string | null | undefined) =>
-      !!at && Date.parse(at) === Date.parse(signedAt);
+    saving.current = true; // one save at a time, whatever the screen does meanwhile
     try {
       setActionLoading(true);
 
-      // its own file: a later save can never replace this signature's image
-      const signatureUrl = await uploadSignature(
-        lease.id,
-        'tenant',
-        signatureBase64,
-        String(Date.parse(signedAt))
-      );
+      // Upload signature to storage (with automatic retry logic)
+      const signatureUrl = await uploadSignature(lease.id, 'tenant', signatureBase64);
       // CT7-075: superseded while the signature uploaded — drop it silently
       if (!isCurrentView(view)) return;
 
       // Update lease with signature (with retry logic for network errors)
       let updateSuccess = false;
-      // set when a lost answer is recovered and the owner has signed since
-      let ownerAlreadySigned = false;
       let lastError: any;
       const maxRetries = 3;
 
       for (let attempt = 0; attempt < maxRetries; attempt++) {
-        // No view check: once a write may have been sent, finish confirming
-        // it (and tell the owner); only screen updates are skipped if superseded.
         try {
-          // CT7-075: only a lease still waiting for the tenant's signature
-          // takes it; if it has left that status meanwhile, no row matches
-          const { data: signedRows, error: updateError } = await supabase
+          const { error: updateError } = await supabase
             .from('leases')
             .update({
               tenant_signature_url: signatureUrl,
-              tenant_signed_at: signedAt,
+              tenant_signed_at: new Date().toISOString(),
               status: 'pending_owner_signature',
             })
-            .eq('id', lease.id)
-            .eq('status', 'pending_tenant_signature')
-            .select('id');
-          if (!updateError && Array.isArray(signedRows) && signedRows.length === 0) {
-            // No row matched. Either the lease changed, or an earlier try was
-            // saved but its answer was lost — then our signature is on it.
-            const { data: persisted, error: checkError } = await supabase
-              .from('leases')
-              .select('status, tenant_signature_url, tenant_signed_at')
-              .eq('id', lease.id)
-              .maybeSingle();
-            // can't tell yet whether our signature landed: retry, don't guess
-            if (checkError) throw checkError;
-            const row = Array.isArray(persisted) ? persisted[0] : persisted;
-            // this save's signature and the lease went on from it → signed;
-            // anything else (e.g. cancelled since) → changed
-            if (
-              isThisSave(row?.tenant_signed_at) &&
-              row?.tenant_signature_url === signatureUrl &&
-              (row?.status === 'pending_owner_signature' || row?.status === 'active')
-            ) {
-              ownerAlreadySigned = row.status === 'active';
-              updateSuccess = true;
-              break;
-            }
-            leaseChanged(); // does nothing if superseded meanwhile
-            return;
-          }
+            .eq('id', lease.id);
 
           if (updateError) {
             // Check if it's a network error
@@ -474,23 +431,20 @@ export default function TenantLeaseScreen() {
         throw lastError || new Error('Failed to update lease after multiple attempts');
       }
 
-      // Notify owner that tenant has signed (not if the owner already signed)
-      if (!ownerAlreadySigned)
-        await notificationsApi
-          .sendNotification({
-            user_id: lease.owner_id,
-            type: 'lease_signed' as any,
-            data: { lease_id: lease.id, property_id: lease.property_id },
-          })
-          .catch(() => {}); // Non-blocking
+      // Notify owner that tenant has signed
+      await notificationsApi
+        .sendNotification({
+          user_id: lease.owner_id,
+          type: 'lease_signed' as any,
+          data: { lease_id: lease.id, property_id: lease.property_id },
+        })
+        .catch(() => {}); // Non-blocking
 
-      // the signature landed and the owner is told; a superseded screen shows nothing
+      // a superseded screen shows nothing
       if (stale()) return;
       Alert.alert(
         'Success',
-        ownerAlreadySigned
-          ? 'Lease agreement signed! The lease is now active.'
-          : 'Lease agreement signed! Waiting for owner to sign.',
+        'Lease agreement signed! Waiting for owner to sign.',
         // the OK may be tapped after the screen moved on: reload only if still current
         [{ text: 'OK', onPress: () => !stale() && loadActiveLease() }]
       );

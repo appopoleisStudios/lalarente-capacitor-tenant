@@ -114,12 +114,6 @@ async function pressSign() {
   return screen;
 }
 
-// Every save stamps tenant_signed_at with this; the database echoes it in its
-// own format (+00:00, microseconds), which must still count as the same moment.
-const SIGNED_AT = '2026-11-28T10:00:00.123Z';
-const SIGNED_AT_DB = '2026-11-28T10:00:00.123+00:00';
-const realToISOString = Date.prototype.toISOString;
-
 // ── shared helpers ──
 type Screen = ReturnType<typeof render>;
 const press = (screen: Screen, testID: string) =>
@@ -146,12 +140,7 @@ const save = () =>
   });
 const waitForId = (screen: Screen, testID: string) =>
   waitFor(() => expect(screen.getByTestId(testID)).toBeTruthy());
-const noRow = () => query({ data: [], error: null }); // update matched no row
 const LOST = { data: null, error: { message: 'Network request failed' } }; // answer lost
-const expectNoSuccess = () =>
-  expect(alertSpy).not.toHaveBeenCalledWith('Success', expect.anything(), expect.anything());
-const expectLeaseChanged = () =>
-  expect(alertSpy).toHaveBeenCalledWith('Lease changed', expect.any(String));
 /** Complete profile, upload and notify succeed; the signature pad is open. */
 async function openPad() {
   gateMock().mockResolvedValue(COMPLETE);
@@ -164,13 +153,9 @@ async function openPad() {
 }
 
 let alertSpy: jest.SpyInstance;
-let isoSpy: jest.SpyInstance;
-afterEach(() => isoSpy.mockRestore());
 beforeEach(() => {
   jest.clearAllMocks();
-  isoSpy = jest.spyOn(Date.prototype, 'toISOString').mockImplementation(function (this: Date) {
-    return Math.abs(this.getTime() - Date.now()) < 5000 ? SIGNED_AT : realToISOString.call(this);
-  });
+  fromMock().mockReset();
   alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   (supabase.auth.getUser as jest.Mock).mockResolvedValue({ data: { user: { id: 'tenant-1' } } });
   fromMock().mockReturnValue(query({ data: LEASE, error: null }));
@@ -572,57 +557,6 @@ it('CT7-075: a reload answering while the signature uploads → the lease is not
   expect(alertSpy).not.toHaveBeenCalledWith('Lease changed', expect.any(String));
 });
 
-it('CT7-075: the signature write only matches a lease still awaiting the tenant; no match → not "signed"', async () => {
-  await openPad();
-
-  // the database matched no row: the lease changed on the server meanwhile
-  const calls = { update: [] as unknown[], eq: [] as unknown[][] };
-  fromMock()
-    .mockReturnValueOnce(recordingQuery({ data: [], error: null }, calls)) // the update
-    .mockReturnValueOnce(noRow()) // the check: not our signature
-    .mockReturnValue(query({ data: SIGNED_SAME, error: null })); // the reload
-  await save();
-  expect(calls.update).toHaveLength(1);
-  expect(calls.eq).toEqual(
-    expect.arrayContaining([
-      ['id', 'lease-1'],
-      ['status', 'pending_tenant_signature'],
-    ])
-  );
-  expectLeaseChanged();
-  expectNoSuccess();
-});
-
-// ── CT7-075 GitHub SA (khadeejahdreamcode) on 1c850d0 ──
-
-it('CT7-075: first save committed but its answer was lost → retry finds our signature → "signed", not "Lease changed"', async () => {
-  await openPad();
-
-  fromMock()
-    // try 1: saved on the server, but the answer is lost
-    .mockReturnValueOnce(query(LOST))
-    // try 2: no row still awaits the tenant
-    .mockReturnValueOnce(noRow())
-    // reconcile: the lease carries our signature
-    .mockReturnValueOnce(
-      query({
-        data: {
-          status: 'pending_owner_signature',
-          tenant_signature_url: 'signatures/lease-1.png',
-          tenant_signed_at: SIGNED_AT_DB,
-        },
-        error: null,
-      })
-    );
-  await save();
-  expect(alertSpy).toHaveBeenCalledWith(
-    'Success',
-    expect.stringMatching(/signed/i),
-    expect.anything()
-  );
-  expect(alertSpy).not.toHaveBeenCalledWith('Lease changed', expect.any(String));
-}, 15000);
-
 it('CT7-075: the old lease wording still loading does not block reading the new lease', async () => {
   fromMock().mockReturnValue(query({ data: OLD, error: null }));
   const screen = render(<TenantLeaseScreen />);
@@ -669,50 +603,6 @@ it('CT7-075: signature uploading → a reload starts and FAILS → upload finish
 });
 
 // ── CT7-075 GitHub SA on e21bfc4: reconciling the signature write ──
-
-it('CT7-075: the check after a no-match save fails → it retries, and finds the signature saved', async () => {
-  await openPad();
-
-  fromMock()
-    .mockReturnValueOnce(noRow()) // try 1: no row matched
-    .mockReturnValueOnce(query(LOST)) // check fails
-    .mockReturnValueOnce(noRow()) // try 2: no row matched
-    .mockReturnValueOnce(
-      query({
-        data: {
-          status: 'pending_owner_signature',
-          tenant_signature_url: 'signatures/lease-1.png',
-          tenant_signed_at: SIGNED_AT_DB,
-        },
-        error: null,
-      })
-    ); // check: our signature is there
-  await save();
-  expect(alertSpy).toHaveBeenCalledWith(
-    'Success',
-    expect.stringMatching(/signed/i),
-    expect.anything()
-  );
-  expect(alertSpy).not.toHaveBeenCalledWith('Lease changed', expect.any(String));
-});
-
-it('CT7-075: the lease really changed → "Lease changed" and the screen reloads it (no old Sign button left)', async () => {
-  const { screen } = await openPad();
-
-  fromMock()
-    .mockReturnValueOnce(noRow()) // no row matched
-    .mockReturnValueOnce(
-      query({
-        data: { status: 'pending_owner_signature', tenant_signature_url: 'other.png' },
-        error: null,
-      })
-    ) // someone else's change
-    .mockReturnValue(query({ data: SIGNED_SAME, error: null })); // the reload
-  await save();
-  expectLeaseChanged();
-  await waitFor(() => expect(screen.getByText('Already Signed')).toBeTruthy());
-  expect(screen.queryByTestId('tenant-lease-sign')).toBeNull();
-});
 
 it('CT7-075: leaving the screen during the profile check → coming back opens no pad', async () => {
   const gate = deferred();
@@ -771,26 +661,14 @@ it('CT7-075: the signature pad stays closed until the profile check says "sign"'
 
 // ── CT7-075 GitHub SA on b2945f1: a superseded save never touches the screen ──
 
-async function staleSaveScenario(pendingStep: 'update' | 'check') {
+async function staleSaveScenario() {
   const { screen } = await openPad();
 
   const pending = deferred();
-  const conflict = {
-    data: { status: 'active', tenant_signature_url: 'someone-else.png' },
-    error: null,
-  };
   const from = supabase.from as jest.Mock;
-  if (pendingStep === 'update') {
-    from
-      .mockReturnValueOnce(query(pending.promise)) // the update, still pending
-      .mockReturnValueOnce(query({ data: NEW, error: null })) // the reload
-      .mockReturnValueOnce(query(conflict)); // the old save's check
-  } else {
-    from
-      .mockReturnValueOnce(noRow()) // the update: no row
-      .mockReturnValueOnce(query(pending.promise)) // the check, still pending
-      .mockReturnValueOnce(query({ data: NEW, error: null })); // the reload
-  }
+  from
+    .mockReturnValueOnce(query(pending.promise)) // the update, still pending
+    .mockReturnValueOnce(query({ data: NEW, error: null })); // the reload
   from.mockReturnValue(query({ data: NEW, error: null }));
 
   let saving: Promise<void> = Promise.resolve();
@@ -806,14 +684,14 @@ async function staleSaveScenario(pendingStep: 'update' | 'check') {
   from.mockClear();
 
   await act(async () => {
-    pending.resolve(pendingStep === 'update' ? { data: [], error: null } : conflict);
+    pending.resolve({ data: null, error: null });
     await saving;
   });
   return { screen, from };
 }
 
 it('CT7-075: screen moves on while the old save UPDATE is pending → no alert, no reload, then the new lease can be signed', async () => {
-  const { screen, from } = await staleSaveScenario('update');
+  const { screen, from } = await staleSaveScenario();
   expect(alertSpy).not.toHaveBeenCalled();
   // only the old save's own check may run — no reload of the screen
   expect(from.mock.calls.length).toBeLessThanOrEqual(1);
@@ -821,107 +699,6 @@ it('CT7-075: screen moves on while the old save UPDATE is pending → no alert, 
   await press(screen, 'tenant-lease-sign');
   await waitForId(screen, 'signature-modal');
 });
-
-it('CT7-075: screen moves on while the old save CHECK is pending → no alert, no reload, then the new lease can be signed', async () => {
-  const { screen, from } = await staleSaveScenario('check');
-  expect(alertSpy).not.toHaveBeenCalled();
-  expect(from).not.toHaveBeenCalled();
-  // done quietly; now the new lease can be signed
-  await press(screen, 'tenant-lease-sign');
-  await waitForId(screen, 'signature-modal');
-});
-
-it('CT7-075: save committed but its answer lost, then the tenant leaves → the retry still confirms it and the owner is told, silently', async () => {
-  const { notify } = await openPad();
-
-  const firstTry = deferred();
-  fromMock()
-    .mockReturnValueOnce(query(firstTry.promise)) // try 1: committed, answer lost
-    .mockReturnValueOnce(noRow()) // try 2: no row awaits the tenant
-    .mockReturnValueOnce(
-      query({
-        data: {
-          status: 'pending_owner_signature',
-          tenant_signature_url: 'signatures/lease-1.png',
-          tenant_signed_at: SIGNED_AT_DB,
-        },
-        error: null,
-      })
-    ); // check: our signature is there
-
-  let saving: Promise<void> = Promise.resolve();
-  await act(async () => {
-    saving = mockSignatureOnSave!('data:image/png;base64,AAAA');
-  });
-  await act(async () => {
-    firstTry.resolve(LOST);
-  });
-  await blur();
-  alertSpy.mockClear();
-  await act(async () => {
-    await saving;
-  });
-
-  expect(notify).toHaveBeenCalledWith(
-    expect.objectContaining({ type: 'lease_signed', user_id: 'owner-1' })
-  );
-  expect(alertSpy).not.toHaveBeenCalled();
-}, 15000);
-
-it('CT7-075: our signature landed but the lease was cancelled since → not "signed", owner not told, lease reloaded', async () => {
-  const { screen, notify } = await openPad();
-
-  const cancelled = {
-    ...LEASE,
-    status: 'cancelled',
-    property: { ...LEASE.property, title: 'Cancelled Lease' },
-  };
-  fromMock()
-    .mockReturnValueOnce(query(LOST)) // try 1: answer lost
-    .mockReturnValueOnce(noRow()) // try 2: no row awaits the tenant
-    .mockReturnValueOnce(
-      query({
-        data: {
-          status: 'cancelled',
-          tenant_signature_url: 'signatures/lease-1.png',
-          tenant_signed_at: SIGNED_AT_DB,
-        },
-        error: null,
-      })
-    ) // check: ours, but cancelled
-    .mockReturnValue(query({ data: cancelled, error: null })); // the reload
-  await save();
-  expect(notify).not.toHaveBeenCalled();
-  expectNoSuccess();
-  expectLeaseChanged();
-  await waitFor(() => expect(screen.getByText('Cancelled Lease')).toBeTruthy());
-}, 15000);
-
-it('CT7-075: our signature landed and the owner activated the lease before the retry → "now active", owner not re-notified', async () => {
-  const { notify } = await openPad();
-
-  fromMock()
-    .mockReturnValueOnce(query(LOST)) // try 1: answer lost
-    .mockReturnValueOnce(noRow()) // try 2: no row awaits the tenant
-    .mockReturnValueOnce(
-      query({
-        data: {
-          status: 'active',
-          tenant_signature_url: 'signatures/lease-1.png',
-          tenant_signed_at: SIGNED_AT_DB,
-        },
-        error: null,
-      })
-    ); // check: ours, and the owner has signed since
-  await save();
-  expect(alertSpy).toHaveBeenCalledWith(
-    'Success',
-    expect.stringMatching(/now active/i),
-    expect.anything()
-  );
-  expect(alertSpy).not.toHaveBeenCalledWith('Lease changed', expect.any(String));
-  expect(notify).not.toHaveBeenCalled();
-}, 15000);
 
 it('CT7-075: "signed" alert OK tapped after the screen moved on → no reload', async () => {
   const { screen } = await openPad();
@@ -938,38 +715,4 @@ it('CT7-075: "signed" alert OK tapped after the screen moved on → no reload', 
     ok!.onPress!();
   });
   expect(supabase.from).not.toHaveBeenCalled();
-});
-
-it('CT7-075: after a lost answer, a signature saved by ANOTHER device (same file, different time) is not taken as ours', async () => {
-  const { notify } = await openPad();
-
-  fromMock()
-    .mockReturnValueOnce(noRow()) // no row awaits the tenant
-    .mockReturnValueOnce(
-      query({
-        data: {
-          status: 'pending_owner_signature',
-          tenant_signature_url: 'signatures/lease-1.png', // same path for every save
-          tenant_signed_at: '2026-11-28T09:59:58.001+00:00', // a different save
-        },
-        error: null,
-      })
-    )
-    .mockReturnValue(query({ data: SIGNED_SAME, error: null })); // the reload
-  await save();
-  expectNoSuccess();
-  expect(notify).not.toHaveBeenCalled();
-  expectLeaseChanged();
-});
-
-it('CT7-075: each save uploads its own signature file (never overwrites another save)', async () => {
-  await openPad();
-  fromMock().mockReturnValue(query({ data: [{ id: 'lease-1' }], error: null }));
-  await save();
-  expect(uploadSignature).toHaveBeenCalledWith(
-    'lease-1',
-    'tenant',
-    expect.any(String),
-    String(Date.parse(SIGNED_AT))
-  );
 });

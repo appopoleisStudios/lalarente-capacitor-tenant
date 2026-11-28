@@ -99,16 +99,10 @@ function validateSignatureData(base64Signature: string): void {
  * @throws {NetworkError} If network connection fails
  * @throws {StorageUploadError} If storage upload fails after retries
  */
-/** `${id}/${party}.png`, or `${id}/${party}-${saveTag}.png` for one save's own file. */
-export function signatureFilePath(leaseId: string, party: string, saveTag?: string) {
-  return `${leaseId}/${party}${saveTag ? `-${saveTag}` : ''}.png`;
-}
-
 export async function uploadSignature(
   leaseId: string,
   party: 'owner' | 'tenant',
-  base64Signature: string,
-  saveTag?: string
+  base64Signature: string
 ): Promise<string> {
   // Validate inputs
   if (!leaseId || leaseId.trim().length === 0) {
@@ -143,23 +137,18 @@ export async function uploadSignature(
         throw new ValidationError('Decoded signature data is empty');
       }
 
-      const filePath = signatureFilePath(leaseId, party, saveTag);
+      // Create file path
+      const filePath = `${leaseId}/${party}.png`;
 
       // Upload to Supabase Storage (using existing 'signatures' bucket)
       const { data, error } = await supabase.storage
         .from('signatures')
         .upload(filePath, arrayBuffer, {
           contentType: 'image/png',
-          // a tagged file belongs to one save and is never overwritten (CT7-075)
-          upsert: !saveTag,
+          upsert: true, // Overwrite if exists
         });
 
-      // CT7-075: a retry of a tagged (one-save) upload that finds its file
-      // already there means our earlier try landed but its answer was lost.
-      const ownEarlierTry =
-        !!saveTag && attempt > 0 && /already exists|duplicate/i.test(error?.message ?? '');
-
-      if (error && !ownEarlierTry) {
+      if (error) {
         // Check for specific error types
         if (error.message?.includes('Bucket not found')) {
           throw new StorageUploadError(
