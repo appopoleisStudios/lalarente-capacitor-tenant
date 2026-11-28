@@ -78,29 +78,26 @@ export default function TenantLeaseScreen() {
   const [error, setError] = useState<string | null>(null);
   const insets = useSafeAreaInsets();
   const [showSignatureModal, setShowSignatureModal] = useState(false);
-  // CT7-075: reloads can overlap (focus, alerts); only the latest one may
-  // change the screen, so a slow earlier answer can't bring back an old lease.
+  // CT7-075: only the latest of overlapping reloads may change the screen.
   const loadSeq = useRef(0);
-  // Bumped every time a reload puts a lease (or no lease) on screen. An action
-  // (profile check, wording fetch, signature) remembers the view it started
-  // from and only acts if that view is still the one shown and no reload is
-  // pending — so it never acts on a lease that was replaced or changed (e.g.
-  // already signed) meanwhile, even when the id is the same.
+  // Moves on with every reload or leave. An action (profile check, wording,
+  // signature) acts only if its view is still current — never on a lease
+  // that was replaced or changed meanwhile, even with the same id.
   const shownView = useRef(0);
   const reloadPending = useRef(false);
   const [reloading, setReloading] = useState(false);
-  // Ends every pending action for good: an earlier profile check, wording
-  // fetch or signature can never act after this (moves the view on).
+  // Ends every pending action for good (moves the view on).
   const invalidatePendingWork = () => {
     shownView.current += 1;
     signingView.current = null;
     setShowSignatureModal(false);
     setOpeningFullLease(false);
-    setActionLoading(false);
   };
   const isCurrentView = (view: number) => !reloadPending.current && shownView.current === view;
   // the view the signature pad was opened from
   const signingView = useRef<number | null>(null);
+  // a save in progress — only one at a time, whatever the screen does meanwhile
+  const saving = useRef(false);
   // Full lease wording (same render as the signed PDF) so the tenant reads
   // every clause — including ones the owner edited or removed — before signing.
   const [fullLeaseHtml, setFullLeaseHtml] = useState<string | null>(null);
@@ -146,10 +143,8 @@ export default function TenantLeaseScreen() {
   };
   const [actionLoading, setActionLoading] = useState(false);
 
-  // CT7-075: this is a tab screen and stays mounted, so load the lease every
-  // time it is shown. Loading only on mount kept the lease from the first
-  // visit: a tenant who opened My Lease before the owner sent a new lease
-  // never saw it, and "Sign Lease Now" opened the old, already-signed one.
+  // CT7-075: a tab screen stays mounted; loading only on mount kept showing
+  // an old lease after the owner sent a new one. Load every time it's shown.
   // Leaving the screen ends whatever was pending on it, like a reload does.
   useFocusEffect(
     useCallback(() => {
@@ -332,7 +327,7 @@ export default function TenantLeaseScreen() {
     // different moments. Fails CLOSED on lookup errors: a retryable alert
     // rather than opening the signature modal on unknown state.
     const view = shownView.current;
-    if (!lease || !isCurrentView(view)) return;
+    if (!lease || !isCurrentView(view) || saving.current) return;
     const decision = await evaluateSignLeaseGate();
     // CT7-075: the lease may have been reloaded or changed during the check
     if (!isCurrentView(view)) return;
@@ -358,8 +353,7 @@ export default function TenantLeaseScreen() {
   const handleSignatureSave = async (signatureBase64: string) => {
     if (!lease) return;
     const view = signingView.current;
-    // Once superseded (a reload or leaving the screen), this save never
-    // touches the screen again: no alert, reload, pad or busy-state change.
+    // Once superseded (reload or leave), this save never touches the screen.
     const stale = () => view === null || !isCurrentView(view);
     const leaseChanged = () => {
       if (stale()) return;
@@ -379,11 +373,23 @@ export default function TenantLeaseScreen() {
       return;
     }
 
+    if (saving.current) return;
+    saving.current = true;
+    // Identifies THIS save (the file it uploads and the time it writes); the
+    // only proof after a lost answer that the signature on the lease is ours.
+    const signedAt = new Date().toISOString();
+    const isThisSave = (at: string | null | undefined) =>
+      !!at && Date.parse(at) === Date.parse(signedAt);
     try {
       setActionLoading(true);
 
-      // Upload signature to storage (with automatic retry logic)
-      const signatureUrl = await uploadSignature(lease.id, 'tenant', signatureBase64);
+      // its own file: a later save can never replace this signature's image
+      const signatureUrl = await uploadSignature(
+        lease.id,
+        'tenant',
+        signatureBase64,
+        String(Date.parse(signedAt))
+      );
       // CT7-075: superseded while the signature uploaded — drop it silently
       if (!isCurrentView(view)) return;
 
@@ -393,17 +399,10 @@ export default function TenantLeaseScreen() {
       let ownerAlreadySigned = false;
       let lastError: any;
       const maxRetries = 3;
-      // Identifies THIS save: written by every try, and the only proof after a
-      // lost answer that the signature on the lease is ours (the signature
-      // file path is the same for every save, so its URL proves nothing).
-      const signedAt = new Date().toISOString();
-      const isThisSave = (at: string | null | undefined) =>
-        !!at && Date.parse(at) === Date.parse(signedAt);
 
       for (let attempt = 0; attempt < maxRetries; attempt++) {
-        // No view check here: once a write may have been sent, finish
-        // confirming it (and tell the owner) even if the tenant left the
-        // screen — only the screen updates below are skipped when superseded.
+        // No view check: once a write may have been sent, finish confirming
+        // it (and tell the owner); only screen updates are skipped if superseded.
         try {
           // CT7-075: only a lease still waiting for the tenant's signature
           // takes it; if it has left that status meanwhile, no row matches
@@ -428,9 +427,8 @@ export default function TenantLeaseScreen() {
             // can't tell yet whether our signature landed: retry, don't guess
             if (checkError) throw checkError;
             const row = Array.isArray(persisted) ? persisted[0] : persisted;
-            // this save's signature, and the lease went on from it (waiting for the
-            // owner, or the owner has signed since) → signed; anything else
-            // (e.g. cancelled since) is reported as changed
+            // this save's signature and the lease went on from it → signed;
+            // anything else (e.g. cancelled since) → changed
             if (
               isThisSave(row?.tenant_signed_at) &&
               row?.tenant_signature_url === signatureUrl &&
@@ -522,10 +520,9 @@ export default function TenantLeaseScreen() {
 
       Alert.alert(errorTitle, errorMessage, [{ text: 'OK', style: 'default' }]);
     } finally {
-      if (!stale()) {
-        setActionLoading(false);
-        setShowSignatureModal(false);
-      }
+      saving.current = false;
+      setActionLoading(false); // no other save can have started meanwhile
+      if (!stale()) setShowSignatureModal(false);
     }
   };
 

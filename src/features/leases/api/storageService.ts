@@ -99,10 +99,16 @@ function validateSignatureData(base64Signature: string): void {
  * @throws {NetworkError} If network connection fails
  * @throws {StorageUploadError} If storage upload fails after retries
  */
+/** `${id}/${party}.png`, or `${id}/${party}-${saveTag}.png` for one save's own file. */
+export function signatureFilePath(leaseId: string, party: string, saveTag?: string) {
+  return `${leaseId}/${party}${saveTag ? `-${saveTag}` : ''}.png`;
+}
+
 export async function uploadSignature(
   leaseId: string,
   party: 'owner' | 'tenant',
-  base64Signature: string
+  base64Signature: string,
+  saveTag?: string
 ): Promise<string> {
   // Validate inputs
   if (!leaseId || leaseId.trim().length === 0) {
@@ -137,15 +143,15 @@ export async function uploadSignature(
         throw new ValidationError('Decoded signature data is empty');
       }
 
-      // Create file path
-      const filePath = `${leaseId}/${party}.png`;
+      const filePath = signatureFilePath(leaseId, party, saveTag);
 
       // Upload to Supabase Storage (using existing 'signatures' bucket)
       const { data, error } = await supabase.storage
         .from('signatures')
         .upload(filePath, arrayBuffer, {
           contentType: 'image/png',
-          upsert: true, // Overwrite if exists
+          // a tagged file belongs to one save and is never overwritten (CT7-075)
+          upsert: !saveTag,
         });
 
       if (error) {

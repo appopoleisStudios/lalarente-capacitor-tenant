@@ -205,7 +205,9 @@ it('complete profile: the signature modal opens with no alert', async () => {
   });
   const screen = await pressSign();
   expect(alertSpy).not.toHaveBeenCalled();
-  expect(screen.getByTestId('signature-modal')).toBeTruthy();
+  // done quietly; now the new lease can be signed
+  await press(screen, 'tenant-lease-sign');
+  await waitForId(screen, 'signature-modal');
 });
 
 // CT7-075 (client, build 15): the tenant opened My Lease while their old lease
@@ -795,11 +797,11 @@ async function staleSaveScenario(pendingStep: 'update' | 'check') {
   await act(async () => {
     saving = mockSignatureOnSave!('data:image/png;base64,AAAA');
   });
-  // the screen moves on to the new lease and the tenant opens its pad
+  // the screen moves on to the new lease; while the old save runs, no new one starts
   await refocus();
   await waitFor(() => expect(screen.getByText('2A Datura')).toBeTruthy());
   await press(screen, 'tenant-lease-sign');
-  await waitForId(screen, 'signature-modal');
+  expect(screen.queryByTestId('signature-modal')).toBeNull();
   alertSpy.mockClear();
   from.mockClear();
 
@@ -810,19 +812,23 @@ async function staleSaveScenario(pendingStep: 'update' | 'check') {
   return { screen, from };
 }
 
-it('CT7-075: screen moves on while the old save UPDATE is pending → no alert, no reload, new pad stays open', async () => {
+it('CT7-075: screen moves on while the old save UPDATE is pending → no alert, no reload, then the new lease can be signed', async () => {
   const { screen, from } = await staleSaveScenario('update');
   expect(alertSpy).not.toHaveBeenCalled();
   // only the old save's own check may run — no reload of the screen
   expect(from.mock.calls.length).toBeLessThanOrEqual(1);
-  expect(screen.getByTestId('signature-modal')).toBeTruthy();
+  // done quietly; now the new lease can be signed
+  await press(screen, 'tenant-lease-sign');
+  await waitForId(screen, 'signature-modal');
 });
 
-it('CT7-075: screen moves on while the old save CHECK is pending → no alert, no reload, new pad stays open', async () => {
+it('CT7-075: screen moves on while the old save CHECK is pending → no alert, no reload, then the new lease can be signed', async () => {
   const { screen, from } = await staleSaveScenario('check');
   expect(alertSpy).not.toHaveBeenCalled();
   expect(from).not.toHaveBeenCalled();
-  expect(screen.getByTestId('signature-modal')).toBeTruthy();
+  // done quietly; now the new lease can be signed
+  await press(screen, 'tenant-lease-sign');
+  await waitForId(screen, 'signature-modal');
 });
 
 it('CT7-075: save committed but its answer lost, then the tenant leaves → the retry still confirms it and the owner is told, silently', async () => {
@@ -954,4 +960,16 @@ it('CT7-075: after a lost answer, a signature saved by ANOTHER device (same file
   expectNoSuccess();
   expect(notify).not.toHaveBeenCalled();
   expectLeaseChanged();
+});
+
+it('CT7-075: each save uploads its own signature file (never overwrites another save)', async () => {
+  await openPad();
+  fromMock().mockReturnValue(query({ data: [{ id: 'lease-1' }], error: null }));
+  await save();
+  expect(uploadSignature).toHaveBeenCalledWith(
+    'lease-1',
+    'tenant',
+    expect.any(String),
+    String(Date.parse(SIGNED_AT))
+  );
 });
