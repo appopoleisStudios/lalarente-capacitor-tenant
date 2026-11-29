@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../../../lib/supabase';
 import { notificationsApi } from '../../notifications/api/notificationsApi';
@@ -78,13 +78,54 @@ export default function TenantLeaseScreen() {
   const [error, setError] = useState<string | null>(null);
   const insets = useSafeAreaInsets();
   const [showSignatureModal, setShowSignatureModal] = useState(false);
+  // CT7-075: only the latest of overlapping reloads may change the screen.
+  const loadSeq = useRef(0);
+  // Moves on with every reload or leave. An action (profile check, wording,
+  // signature) acts only if its view is still current — never on a lease
+  // that was replaced or changed meanwhile, even with the same id.
+  const shownView = useRef(0);
+  const reloadPending = useRef(false);
+  const focused = useRef(false);
+  const [reloading, setReloading] = useState(false);
+  // Ends every pending action for good (moves the view on).
+  const invalidatePendingWork = () => {
+    shownView.current += 1;
+    openPad.current = null;
+    setShowSignatureModal(false);
+    setOpeningFullLease(false);
+  };
+  const isCurrentView = (view: number) => !reloadPending.current && shownView.current === view;
+  // CT7-075: each opening of the signature pad is its own session (the view
+  // and the exact lease it was opened for). The pad's save callback carries
+  // its session; a save counts only while that session is still the open one,
+  // so a callback from any earlier pad — even for the same lease — is refused.
+  type PadSession = { view: number; lease: Lease };
+  const openPad = useRef<PadSession | null>(null);
+  const [padSession, setPadSession] = useState<PadSession | null>(null);
+  // every way the pad closes (X, back, after a save) ends its session
+  const closePad = () => {
+    openPad.current = null;
+    setShowSignatureModal(false);
+  };
+  const startPadSession = (view: number, forLease: Lease) => {
+    const session = { view, lease: forLease };
+    openPad.current = session;
+    setPadSession(session);
+  };
+  // a save in progress — only one at a time, whatever the screen does meanwhile
+  const saving = useRef(false);
+  // the view a profile check runs for; an older view's check never blocks
+  const checkingGate = useRef<number | null>(null);
+  const busySigning = () =>
+    saving.current || checkingGate.current === shownView.current || !!openPad.current;
   // Full lease wording (same render as the signed PDF) so the tenant reads
   // every clause — including ones the owner edited or removed — before signing.
   const [fullLeaseHtml, setFullLeaseHtml] = useState<string | null>(null);
   const [openingFullLease, setOpeningFullLease] = useState(false);
 
   const openFullLease = async () => {
-    if (!lease) return;
+    const view = shownView.current;
+    if (!lease || !isCurrentView(view)) return;
     setOpeningFullLease(true);
     try {
       const { data, error: fullError } = await supabase
@@ -100,6 +141,8 @@ export default function TenantLeaseScreen() {
         .eq('id', lease.id)
         .single();
       if (fullError || !data) throw fullError ?? new Error('Lease not found');
+      // CT7-075: a reload switched leases meanwhile — don't show old wording
+      if (!isCurrentView(view)) return;
       const row = data as any;
       setFullLeaseHtml(
         generateLeaseHTML({
@@ -111,16 +154,29 @@ export default function TenantLeaseScreen() {
       );
     } catch (err) {
       reportApiError(err, 'leases', 'select');
-      Alert.alert('Could not open the lease', 'Please try again.');
+      // an error for a lease that is no longer on screen is not the tenant's concern
+      if (isCurrentView(view)) Alert.alert('Could not open the lease', 'Please try again.');
     } finally {
-      setOpeningFullLease(false);
+      // only the request of the view on screen may clear the busy state
+      if (shownView.current === view) setOpeningFullLease(false);
     }
   };
   const [actionLoading, setActionLoading] = useState(false);
 
-  useEffect(() => {
-    loadActiveLease();
-  }, []);
+  // CT7-075: a tab screen stays mounted; loading only on mount kept showing
+  // an old lease after the owner sent a new one. Load every time it's shown.
+  // Leaving the screen ends whatever was pending on it, like a reload does.
+  useFocusEffect(
+    useCallback(() => {
+      focused.current = true;
+      loadActiveLease();
+      return () => {
+        focused.current = false;
+        invalidatePendingWork();
+        loadSeq.current += 1; // a reload still in flight can no longer land
+      };
+    }, [])
+  );
 
   // CT7-072: "Generate PDF" prints the lease; the first print in a fresh app
   // process often hangs (CT7-069), so it must not be the lease's
@@ -129,8 +185,14 @@ export default function TenantLeaseScreen() {
   }, []);
 
   const loadActiveLease = async () => {
+    const seq = ++loadSeq.current;
+    const superseded = () => seq !== loadSeq.current;
+    // A reload invalidates every action started before it, for good — even
+    // if the reload then fails.
+    invalidatePendingWork();
+    reloadPending.current = true;
+    setReloading(true);
     try {
-      setError(null);
       const {
         data: { user },
       } = await supabase.auth.getUser();
@@ -151,10 +213,12 @@ export default function TenantLeaseScreen() {
         .order('created_at', { ascending: false })
         .limit(1)
         .single();
+      if (superseded()) return;
 
       if (leaseError) {
         if (leaseError.code === 'PGRST116') {
           // No active lease found
+          showLease(null);
           setError('no_lease');
         } else {
           throw leaseError;
@@ -164,18 +228,30 @@ export default function TenantLeaseScreen() {
           property: Lease['property'] | Lease['property'][];
           owner: Lease['owner'] | Lease['owner'][];
         };
-        setLease({
+        setError(null);
+        showLease({
           ...(row as unknown as Lease),
           property: unpackRelation(row.property as Lease['property']),
           owner: unpackRelation(row.owner as Lease['owner']),
         });
       }
     } catch (err) {
+      if (superseded()) return;
       console.error('Error loading lease:', err);
       setError(err instanceof Error ? err.message : 'Failed to load lease');
     } finally {
-      setLoading(false);
+      if (!superseded()) {
+        reloadPending.current = false;
+        setReloading(false);
+        setLoading(false);
+      }
     }
+  };
+
+  // A reload answered: drop the previous lease's wording with it.
+  const showLease = (next: Lease | null) => {
+    setFullLeaseHtml(null);
+    setLease(next);
   };
 
   const handleViewDocument = () => {
@@ -272,8 +348,20 @@ export default function TenantLeaseScreen() {
     // can't drift across surfaces even though the two reads happen at
     // different moments. Fails CLOSED on lookup errors: a retryable alert
     // rather than opening the signature modal on unknown state.
-    const decision = await evaluateSignLeaseGate();
+    const view = shownView.current;
+    // one check at a time; none while a save runs or a pad is open
+    if (!lease || !isCurrentView(view) || busySigning()) return;
+    checkingGate.current = view;
+    let decision;
+    try {
+      decision = await evaluateSignLeaseGate();
+    } finally {
+      if (checkingGate.current === view) checkingGate.current = null; // never a newer lock
+    }
+    // CT7-075: reloaded or changed during the check, or a save/pad started
+    if (!isCurrentView(view) || saving.current || openPad.current) return;
     if (decision.action === 'sign') {
+      startPadSession(view, lease);
       setShowSignatureModal(true);
       return;
     }
@@ -291,21 +379,55 @@ export default function TenantLeaseScreen() {
     Alert.alert(decision.title, decision.message, buttons);
   };
 
-  const handleSignatureSave = async (signatureBase64: string) => {
-    if (!lease) return;
+  const handleSignatureSave = async (
+    signatureBase64: string,
+    session: PadSession | null
+  ): Promise<void> => {
+    if (!session) return;
+    const { lease } = session; // the lease this pad was opened for, never a later one
+    const { view } = session;
+    // Once superseded (reload or leave), this save never touches the screen.
+    const stale = () => openPad.current !== session || !isCurrentView(view);
+    const leaseChanged = () => {
+      if (stale()) return;
+      setShowSignatureModal(false);
+      Alert.alert('Lease changed', 'This lease was updated. Please review it and sign again.');
+      // show the lease as it is now, so the out-of-date one can't be signed again
+      loadActiveLease();
+    };
+    // Superseded (reload, leave, or another pad's callback): drop it silently —
+    // its own pad was already closed; the pad on screen may be a newer one.
+    if (stale()) return;
+    // The lease on screen no longer awaits the tenant: a real conflict.
+    if (lease.status !== 'pending_tenant_signature') {
+      leaseChanged();
+      return;
+    }
 
+    if (saving.current) return;
+    saving.current = true;
+    let writeAttempted = false; // one save at a time, whatever the screen does meanwhile
     try {
       setActionLoading(true);
 
       // Upload signature to storage (with automatic retry logic)
       const signatureUrl = await uploadSignature(lease.id, 'tenant', signatureBase64);
+      // CT7-075: superseded or cancelled while it uploaded — drop it silently
+      if (stale()) return;
 
       // Update lease with signature (with retry logic for network errors)
       let updateSuccess = false;
       let lastError: any;
       const maxRetries = 3;
+      writeAttempted = true; // from here a try may land even if its answer is lost
 
       for (let attempt = 0; attempt < maxRetries; attempt++) {
+        // ended during the retry pause: no further write; an earlier try may
+        // have landed, so show the lease as it is now if it's in view
+        if (attempt > 0 && stale()) {
+          if (focused.current) loadActiveLease();
+          return;
+        }
         try {
           const { error: updateError } = await supabase
             .from('leases')
@@ -357,11 +479,27 @@ export default function TenantLeaseScreen() {
         })
         .catch(() => {}); // Non-blocking
 
-      Alert.alert('Success', 'Lease agreement signed! Waiting for owner to sign.', [
-        { text: 'OK', onPress: () => loadActiveLease() },
-      ]);
+      // Superseded: show no alert — but the signature is saved, so a screen
+      // still in view may now be out of date (a reload may have read the
+      // lease before this write landed): reload it. Away from it, the next
+      // focus reloads anyway.
+      if (stale()) {
+        if (focused.current) loadActiveLease();
+        return;
+      }
+      Alert.alert(
+        'Success',
+        'Lease agreement signed! Waiting for owner to sign.',
+        // the OK may be tapped after the screen moved on: reload only if still current
+        [{ text: 'OK', onPress: () => isCurrentView(view) && loadActiveLease() }]
+      );
     } catch (err: any) {
       console.error('Error signing lease:', err);
+      if (stale()) {
+        // a write may have landed despite the error: show the lease as it is now
+        if (writeAttempted && focused.current) loadActiveLease();
+        return;
+      }
 
       // Provide user-friendly error messages based on error type
       let errorTitle = 'Signing Failed';
@@ -385,8 +523,9 @@ export default function TenantLeaseScreen() {
 
       Alert.alert(errorTitle, errorMessage, [{ text: 'OK', style: 'default' }]);
     } finally {
-      setActionLoading(false);
-      setShowSignatureModal(false);
+      saving.current = false;
+      setActionLoading(false); // no other save can have started meanwhile
+      if (!stale()) closePad(); // a finished save's pad and session are done
     }
   };
 
@@ -738,7 +877,7 @@ export default function TenantLeaseScreen() {
                 testID="tenant-lease-read-full"
                 style={styles.readFullButton}
                 onPress={openFullLease}
-                disabled={openingFullLease}
+                disabled={openingFullLease || reloading}
               >
                 {openingFullLease ? (
                   <ActivityIndicator color={RSA.green} />
@@ -751,9 +890,12 @@ export default function TenantLeaseScreen() {
               </TouchableOpacity>
               <TouchableOpacity
                 testID="tenant-lease-sign"
-                style={[styles.primaryButton, actionLoading && styles.buttonDisabled]}
+                style={[
+                  styles.primaryButton,
+                  (actionLoading || reloading) && styles.buttonDisabled,
+                ]}
                 onPress={handleSignLease}
-                disabled={actionLoading}
+                disabled={actionLoading || reloading}
               >
                 {actionLoading ? (
                   <ActivityIndicator color="#FFF" />
@@ -847,8 +989,12 @@ export default function TenantLeaseScreen() {
         {/* Signature Modal */}
         <SignatureModal
           visible={showSignatureModal}
-          onClose={() => setShowSignatureModal(false)}
-          onSave={handleSignatureSave}
+          // the modal calls onClose after onSave, even for a dropped stale save:
+          // a pad's close only ends its own session, never a newer one
+          onClose={() => {
+            if (openPad.current === null || openPad.current === padSession) closePad();
+          }}
+          onSave={(signature: string) => handleSignatureSave(signature, padSession)}
           title="Sign Lease Agreement"
           description="By signing below, you confirm that you agree to all terms and conditions of this lease agreement."
           primaryColor={RSA.green}

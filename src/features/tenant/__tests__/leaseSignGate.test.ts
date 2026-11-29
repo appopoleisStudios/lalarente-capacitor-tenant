@@ -139,10 +139,20 @@ describe('TenantLeaseScreen signs only through the gate (CT7-012)', () => {
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/^\s*\/\/.*$/gm, '');
 
-  it('handleSignLease awaits evaluateSignLeaseGate and opens the modal only on "sign"', () => {
-    expect(src).toMatch(
-      /const handleSignLease = async \(\) => \{\s*const decision = await evaluateSignLeaseGate\(\);\s*if \(decision\.action === 'sign'\) \{\s*setShowSignatureModal\(true\);\s*return;\s*\}/
+  // Behaviour per gate outcome (incomplete → no pad, complete → pad, pad
+  // closed until the gate answers) is tested in TenantLeaseScreen.test.tsx;
+  // this only pins the order, independent of how the handler is written.
+  it('handleSignLease awaits the gate before the "sign" branch, and opens the modal after it', () => {
+    const body = src.slice(
+      src.indexOf('const handleSignLease'),
+      src.indexOf('const handleSignatureSave')
     );
+    const gate = body.indexOf('await evaluateSignLeaseGate()');
+    const branch = body.indexOf("if (decision.action === 'sign') {");
+    const open = body.indexOf('setShowSignatureModal(true)');
+    expect(gate).toBeGreaterThan(-1);
+    expect(branch).toBeGreaterThan(gate);
+    expect(open).toBeGreaterThan(branch);
   });
 
   it('nothing else opens the signature modal', () => {
