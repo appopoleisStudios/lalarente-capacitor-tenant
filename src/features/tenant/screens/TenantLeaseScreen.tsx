@@ -405,7 +405,8 @@ export default function TenantLeaseScreen() {
     }
 
     if (saving.current) return;
-    saving.current = true; // one save at a time, whatever the screen does meanwhile
+    saving.current = true;
+    let writeAttempted = false; // one save at a time, whatever the screen does meanwhile
     try {
       setActionLoading(true);
 
@@ -418,6 +419,7 @@ export default function TenantLeaseScreen() {
       let updateSuccess = false;
       let lastError: any;
       const maxRetries = 3;
+      writeAttempted = true; // from here a try may land even if its answer is lost
 
       for (let attempt = 0; attempt < maxRetries; attempt++) {
         // ended during the retry pause: no further write; an earlier try may
@@ -493,7 +495,11 @@ export default function TenantLeaseScreen() {
       );
     } catch (err: any) {
       console.error('Error signing lease:', err);
-      if (stale()) return;
+      if (stale()) {
+        // a write may have landed despite the error: show the lease as it is now
+        if (writeAttempted && focused.current) loadActiveLease();
+        return;
+      }
 
       // Provide user-friendly error messages based on error type
       let errorTitle = 'Signing Failed';

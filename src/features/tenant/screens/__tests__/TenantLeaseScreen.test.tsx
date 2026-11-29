@@ -708,11 +708,11 @@ async function staleSaveScenario() {
   return { screen, from };
 }
 
-it('CT7-075: screen moves on while the old save UPDATE is pending → no alert, no reload, then the new lease can be signed', async () => {
+it('CT7-075: screen moves on while the old save UPDATE is pending → once it lands: no alert, one reload of the screen in view, then the new lease can be signed', async () => {
   const { screen, from } = await staleSaveScenario();
   expect(alertSpy).not.toHaveBeenCalled();
-  // only the old save's own check may run — no reload of the screen
-  expect(from.mock.calls.length).toBeLessThanOrEqual(1);
+  // the old write landed while My Lease is in view: exactly one reload
+  expect(from).toHaveBeenCalledTimes(1);
   // done quietly; now the new lease can be signed
   await press(screen, 'tenant-lease-sign');
   await waitForId(screen, 'signature-modal');
@@ -936,3 +936,28 @@ it('CT7-075: the tenant leaves during the retry pause → no further write', asy
   });
   expect(calls.update).toHaveLength(1);
 }, 10000);
+
+it('CT7-075: the last try lands but its answer is lost, after a reload read the unsigned row → My Lease reloads', async () => {
+  await openPad();
+  const lastTry = deferred();
+  fromMock()
+    .mockReturnValueOnce(query(LOST)) // try 1: answer lost
+    .mockReturnValueOnce(query(LOST)) // try 2: answer lost
+    .mockReturnValueOnce(query(lastTry.promise)) // try 3 (last): in flight
+    .mockReturnValueOnce(query({ data: LEASE, error: null })); // reload: read before it landed
+  fromMock().mockClear(); // count only the save's tries from here
+  let saving: Promise<void> = Promise.resolve();
+  await act(async () => {
+    saving = mockSignatureOnSave!('data:image/png;base64,AAAA');
+  });
+  await waitFor(() => expect(fromMock()).toHaveBeenCalledTimes(3), { timeout: 5000 });
+  await refocus(); // reads the unsigned row; the save is superseded
+  fromMock().mockReturnValue(query({ data: SIGNED_SAME, error: null }));
+  fromMock().mockClear();
+  await settle(lastTry, LOST); // it landed, but the answer is lost
+  await act(async () => {
+    await saving;
+  });
+  expect(fromMock()).toHaveBeenCalledTimes(1); // reloaded
+  expect(alertSpy).not.toHaveBeenCalled();
+}, 15000);
