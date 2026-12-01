@@ -10,6 +10,8 @@ interface SignatureCaptureProps {
   onBegin?: () => void;
   /** CT7-077: the pad returned no usable image; it has been reset. */
   onUnreadable?: (data: string, padDiag?: Record<string, unknown>) => void;
+  /** CT7-077: strokes were drawn on a 0 px pad; it was cleared. Ask to sign again. */
+  onReset?: () => void;
 }
 
 export interface SignatureCaptureRef {
@@ -18,7 +20,7 @@ export interface SignatureCaptureRef {
 }
 
 const SignatureCapture = forwardRef<SignatureCaptureRef, SignatureCaptureProps>(
-  ({ onSave, onEmpty, onBegin, onUnreadable }, ref) => {
+  ({ onSave, onEmpty, onBegin, onUnreadable, onReset }, ref) => {
     const signatureRef = useRef<any>(null);
     // CT7-077: the canvas sizes its bitmap once, when its page loads. Mount it
     // only once the container has its real size — while the pop-up is still
@@ -69,6 +71,10 @@ const SignatureCapture = forwardRef<SignatureCaptureRef, SignatureCaptureProps>(
       try {
         const msg = JSON.parse(json);
         if (msg && msg.padDiag) padDiag.current = msg.padDiag;
+        if (msg && msg.padReset) {
+          drawn.current = false;
+          onReset?.();
+        }
       } catch {
         // not ours
       }

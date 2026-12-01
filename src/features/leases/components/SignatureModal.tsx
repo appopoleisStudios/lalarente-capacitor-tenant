@@ -51,6 +51,13 @@ export default function SignatureModal({
     Alert.alert('Please sign again', SIGNATURE_UNREADABLE_MESSAGE);
   };
 
+  // CT7-077: strokes drawn on a 0 px pad were never shown; the pad cleared them.
+  const handlePadReset = () => {
+    setHasSignature(false);
+    reportSignaturePadFailure('padReset');
+    Alert.alert('Please sign again', SIGNATURE_UNREADABLE_MESSAGE);
+  };
+
   const handleSave = async (signature: string) => {
     if (!signature || signature.length === 0) {
       Alert.alert('Empty Signature', 'Please draw your signature before saving.');
@@ -151,6 +158,7 @@ export default function SignatureModal({
                 onEmpty={handleEmpty}
                 onBegin={handleSignatureChange}
                 onUnreadable={handleUnreadable}
+                onReset={handlePadReset}
               />
             </View>
             <Text style={styles.signHereText}>Sign here</Text>
@@ -232,7 +240,8 @@ const styles = StyleSheet.create({
   canvasContainer: {
     flex: 1,
     // CT7-077: the pad only loads once it has a size; never let it collapse
-    minHeight: 180,
+    // (small enough that Clear / Confirm stay on a 480 pt high screen)
+    minHeight: 120,
     padding: 16,
   },
   canvasBorder: {

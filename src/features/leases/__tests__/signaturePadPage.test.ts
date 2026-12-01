@@ -44,6 +44,7 @@ function page(opts: {
     ReactNativeWebView: { postMessage: (m: string) => posted.push(m) },
   };
   const libraryRead = jest.fn();
+  const pad = { isEmpty: () => !opts.drawn, clear: jest.fn() };
   const run = new Function(
     'window',
     'document',
@@ -63,10 +64,10 @@ function page(opts: {
     canvas,
     resizeCanvas,
     libraryRead,
-    { isEmpty: () => !opts.drawn }
+    pad
   ) as () => void;
   const fire = (key: string) => (listeners[key] || []).forEach((f) => f());
-  return { canvas, resizeCanvas, read, libraryRead, posted, fire };
+  return { canvas, resizeCanvas, read, libraryRead, posted, fire, pad };
 }
 
 describe('signature pad page fit script (CT7-077)', () => {
@@ -92,10 +93,20 @@ describe('signature pad page fit script (CT7-077)', () => {
     expect(p.posted).toHaveLength(0);
   });
 
-  it('sizes a 0 px bitmap even after strokes were recorded (they showed nothing)', () => {
+  it('strokes recorded on a 0 px pad: sizes it, clears it and asks to sign again', () => {
     const p = page({ clientW: 320, clientH: 300, width: 0, height: 0, drawn: true });
     p.fire('document:pointerdown');
-    expect(p.resizeCanvas).toHaveBeenCalled();
+    expect(p.canvas.height).toBe(600);
+    expect(p.pad.clear).toHaveBeenCalled();
+    expect(JSON.parse(p.posted[0])).toEqual({ padReset: true });
+  });
+
+  it('reading a 0 px pad with strokes resets it instead of sending an empty image', () => {
+    const p = page({ clientW: 320, clientH: 300, width: 0, height: 0, drawn: true });
+    p.read();
+    expect(p.pad.clear).toHaveBeenCalled();
+    expect(p.libraryRead).not.toHaveBeenCalled();
+    expect(JSON.parse(p.posted[0])).toEqual({ padReset: true });
   });
 
   it('never re-sizes a sized pad that has been drawn on (a redraw can drop strokes)', () => {

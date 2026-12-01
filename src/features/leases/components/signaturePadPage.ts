@@ -12,7 +12,9 @@ import libraryHtml from 'react-native-signature-canvas/h5/html';
  * it doesn't match the canvas on screen: when the page is resized, at the
  * first touch of a stroke (before the pad sees it) and right before the
  * signature is read — only when it is 0 px or nothing is drawn yet (a redraw
- * can drop short strokes). If the
+ * can drop short strokes). Strokes recorded on a 0 px pad were never visible
+ * and may not survive the redraw, so then the pad is cleared and the app asks
+ * to sign again (padReset). If the
  * export would still be empty, it reports the sizes so the next failure
  * explains itself.
  */
@@ -28,10 +30,23 @@ export const PAD_FIT_SCRIPT = `
       if (w <= 0 || h <= 0) return;
       var blank = canvas.width === 0 || canvas.height === 0;
       var mismatch = canvas.width !== w || canvas.height !== h;
+      var drawn = signaturePad && !signaturePad.isEmpty();
+      if (blank && drawn) {
+        // Strokes drawn on a 0 px pad were never shown, and the library's
+        // redraw can drop short ones: start clean and ask to sign again.
+        resizeCanvas();
+        signaturePad.clear();
+        post({ padReset: true });
+        return true;
+      }
       // Never re-size a pad that has a size and has been drawn on: the redraw
-      // can drop short strokes. A 0 px one shows nothing, so it can only gain.
-      if (blank || (mismatch && signaturePad && signaturePad.isEmpty())) resizeCanvas();
+      // can drop short strokes.
+      if (blank || (mismatch && !drawn)) resizeCanvas();
     } catch (e) {}
+    return false;
+  }
+  function post(msg) {
+    window.ReactNativeWebView && window.ReactNativeWebView.postMessage(JSON.stringify(msg));
   }
   window.__padFit = fit;
   window.addEventListener('resize', fit);
@@ -42,17 +57,17 @@ export const PAD_FIT_SCRIPT = `
   setTimeout(fit, 1000);
   var libraryRead = readSignature;
   readSignature = function () {
-    fit();
+    if (fit()) return; // pad was reset: nothing to read
     try {
       if (signaturePad && !signaturePad.isEmpty() && !(canvas.width > 0 && canvas.height > 0)) {
-        window.ReactNativeWebView && window.ReactNativeWebView.postMessage(JSON.stringify({
+        post({
           padDiag: {
             canvasW: canvas.width, canvasH: canvas.height,
             clientW: canvas.clientWidth, clientH: canvas.clientHeight,
             innerW: window.innerWidth, innerH: window.innerHeight,
             dpr: window.devicePixelRatio, ua: navigator.userAgent
           }
-        }));
+        });
       }
     } catch (e) {}
     libraryRead();

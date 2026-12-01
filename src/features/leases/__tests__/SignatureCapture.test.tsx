@@ -116,11 +116,26 @@ describe('SignatureModal (CT7-077)', () => {
     expect(reportSignaturePadFailure).toHaveBeenCalledWith('data:,', { canvasW: 0, clientH: 0 });
   });
 
+  it('asks to sign again when the pad reset strokes drawn on a 0 px canvas', () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const { getByTestId } = render(
+      <SignatureModal visible onClose={jest.fn()} onSave={jest.fn()} />
+    );
+    fireEvent(getByTestId('signature-capture'), 'layout', layout(360, 420));
+    act(() => lastCanvas().onBegin());
+    expect(getByTestId('signature-modal-confirm').props.accessibilityState?.disabled).toBeFalsy();
+    act(() => lastCanvas().onGetData(JSON.stringify({ padReset: true })));
+    expect(alert).toHaveBeenCalledWith('Please sign again', SIGNATURE_UNREADABLE_MESSAGE);
+    expect(getByTestId('signature-modal-confirm').props.accessibilityState?.disabled).toBe(true);
+  });
+
   it('keeps the pad from collapsing (it only loads once it has a size)', () => {
     const { getByTestId } = render(
       <SignatureModal visible onClose={jest.fn()} onSave={jest.fn()} />
     );
     const style = StyleSheet.flatten(getByTestId('signature-canvas-container').props.style);
-    expect(style.minHeight).toBeGreaterThanOrEqual(150);
+    expect(style.minHeight).toBeGreaterThanOrEqual(100);
+    // header + description + Clear/Confirm must still fit a 480 pt screen
+    expect(style.minHeight).toBeLessThanOrEqual(120);
   });
 });
