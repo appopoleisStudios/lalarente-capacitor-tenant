@@ -6,7 +6,7 @@
  * real size, and an unreadable image must never be uploaded.
  */
 import React from 'react';
-import { Alert } from 'react-native';
+import { Alert, StyleSheet } from 'react-native';
 import { render, fireEvent, act } from '@testing-library/react-native';
 import SignatureCapture from '../components/SignatureCapture';
 import SignatureModal from '../components/SignatureModal';
@@ -35,7 +35,10 @@ jest.mock('react-native-signature-canvas', () => {
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
-jest.mock('@/src/core/observability/sentry', () => ({ reportApiError: jest.fn() }));
+jest.mock('@/src/core/observability/sentry', () => ({
+  reportApiError: jest.fn(),
+  reportSignaturePadFailure: jest.fn(),
+}));
 
 const PNG = 'data:image/png;base64,' + 'iVBORw0KGgo'.padEnd(400, 'A');
 const layout = (width: number, height: number) => ({
@@ -98,17 +101,26 @@ describe('SignatureCapture (CT7-077)', () => {
 });
 
 describe('SignatureModal (CT7-077)', () => {
-  it('asks to sign again on an unreadable image and saves nothing', () => {
+  it('asks to sign again on an unreadable image, saves nothing, reports the pad sizes', () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     const onSave = jest.fn();
     const { getByTestId } = render(<SignatureModal visible onClose={jest.fn()} onSave={onSave} />);
     fireEvent(getByTestId('signature-capture'), 'layout', layout(360, 420));
     act(() => lastCanvas().onBegin());
+    act(() => lastCanvas().onGetData(JSON.stringify({ padDiag: { canvasW: 0, clientH: 0 } })));
     act(() => lastCanvas().onOK('data:,'));
     expect(onSave).not.toHaveBeenCalled();
     expect(alert).toHaveBeenCalledWith('Please sign again', SIGNATURE_UNREADABLE_MESSAGE);
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { reportApiError } = require('@/src/core/observability/sentry');
-    expect(String(reportApiError.mock.calls[0][0].message)).toContain('length=6');
+    const { reportSignaturePadFailure } = require('@/src/core/observability/sentry');
+    expect(reportSignaturePadFailure).toHaveBeenCalledWith('data:,', { canvasW: 0, clientH: 0 });
+  });
+
+  it('keeps the pad from collapsing (it only loads once it has a size)', () => {
+    const { getByTestId } = render(
+      <SignatureModal visible onClose={jest.fn()} onSave={jest.fn()} />
+    );
+    const style = StyleSheet.flatten(getByTestId('signature-canvas-container').props.style);
+    expect(style.minHeight).toBeGreaterThanOrEqual(150);
   });
 });

@@ -11,8 +11,15 @@ jest.mock('react-native-signature-canvas/h5/html', () => ({
   default: (s: string) => `<html><script>${s}</script></html>`,
 }));
 
-function page(opts: { clientW: number; clientH: number; width: number; height: number }) {
-  const dpr = 2;
+function page(opts: {
+  clientW: number;
+  clientH: number;
+  width: number;
+  height: number;
+  dpr?: number;
+  drawn?: boolean;
+}) {
+  const dpr = opts.dpr ?? 2;
   const listeners: Record<string, ((e?: unknown) => void)[]> = {};
   const on = (k: string) => (t: string, f: (e?: unknown) => void) => {
     (listeners[`${k}:${t}`] ||= []).push(f);
@@ -23,9 +30,10 @@ function page(opts: { clientW: number; clientH: number; width: number; height: n
     width: opts.width,
     height: opts.height,
   };
+  // as the library and the browser do: canvas.width = clientWidth * ratio, truncated
   const resizeCanvas = jest.fn(() => {
-    canvas.width = canvas.clientWidth * dpr;
-    canvas.height = canvas.clientHeight * dpr;
+    canvas.width = Math.trunc(canvas.clientWidth * dpr);
+    canvas.height = Math.trunc(canvas.clientHeight * dpr);
   });
   const posted: string[] = [];
   const win = {
@@ -55,7 +63,7 @@ function page(opts: { clientW: number; clientH: number; width: number; height: n
     canvas,
     resizeCanvas,
     libraryRead,
-    { isEmpty: () => false }
+    { isEmpty: () => !opts.drawn }
   ) as () => void;
   const fire = (key: string) => (listeners[key] || []).forEach((f) => f());
   return { canvas, resizeCanvas, read, libraryRead, posted, fire };
@@ -84,6 +92,41 @@ describe('signature pad page fit script (CT7-077)', () => {
     expect(p.posted).toHaveLength(0);
   });
 
+  it('sizes a 0 px bitmap even after strokes were recorded (they showed nothing)', () => {
+    const p = page({ clientW: 320, clientH: 300, width: 0, height: 0, drawn: true });
+    p.fire('document:pointerdown');
+    expect(p.resizeCanvas).toHaveBeenCalled();
+  });
+
+  it('never re-sizes a sized pad that has been drawn on (a redraw can drop strokes)', () => {
+    // the library made it 842 px for 321 px at DPR 2.625 (truncated)
+    const p = page({
+      clientW: 321,
+      clientH: 300,
+      width: 842,
+      height: 787,
+      dpr: 2.625,
+      drawn: true,
+    });
+    p.fire('document:pointerdown');
+    p.fire('window:resize');
+    p.read();
+    expect(p.resizeCanvas).not.toHaveBeenCalled();
+    expect(p.libraryRead).toHaveBeenCalled();
+  });
+
+  it('matches the library at fractional pixel ratios (no needless re-size)', () => {
+    const p = page({ clientW: 321, clientH: 300, width: 842, height: 787, dpr: 2.625 });
+    p.fire('window:resize');
+    expect(p.resizeCanvas).not.toHaveBeenCalled();
+  });
+
+  it('re-sizes a mismatched pad while nothing is drawn yet', () => {
+    const p = page({ clientW: 320, clientH: 300, width: 300, height: 150 });
+    p.fire('window:resize');
+    expect(p.canvas.height).toBe(600);
+  });
+
   it('leaves a correctly sized pad alone (would wipe nothing, but no needless redraw)', () => {
     const p = page({ clientW: 320, clientH: 300, width: 640, height: 600 });
     p.fire('document:pointerdown');
@@ -93,7 +136,7 @@ describe('signature pad page fit script (CT7-077)', () => {
   });
 
   it('reports the sizes when the canvas still has no size at read time', () => {
-    const p = page({ clientW: 0, clientH: 0, width: 0, height: 0 });
+    const p = page({ clientW: 0, clientH: 0, width: 0, height: 0, drawn: true });
     p.read();
     expect(p.libraryRead).toHaveBeenCalled();
     expect(JSON.parse(p.posted[0]).padDiag).toMatchObject({ canvasW: 0, clientH: 0, dpr: 2 });

@@ -5,13 +5,9 @@
  * failed upload with "Invalid base64 signature data".
  */
 
-/** Pad margins inside the WebView take 40 px across and 80 px down. */
-export const MIN_PAD_WIDTH = 60;
-export const MIN_PAD_HEIGHT = 100;
-
-/** True once the pad's container is big enough for a non-empty canvas. */
+/** True once the pad's container has a size (a 0 px pad gives a 0 px canvas). */
 export function isPadLaidOut(width: number, height: number): boolean {
-  return width >= MIN_PAD_WIDTH && height >= MIN_PAD_HEIGHT;
+  return width > 0 && height > 0;
 }
 
 /** The base64 payload of a signature image, without prefix or whitespace. */
@@ -25,12 +21,6 @@ export function isUsableSignatureImage(data: string): boolean {
   if (compact.startsWith('data:') && !/^data:image\/[\w.+-]+;base64,/.test(compact)) return false;
   const b64 = signatureBase64(compact);
   return b64.length >= 100 && /^[A-Za-z0-9+/]+={0,2}$/.test(b64);
-}
-
-/** Safe to log: the shape of the data, never the image itself. */
-export function describeSignatureData(data: string): string {
-  const s = data || '';
-  return `length=${s.length} start=${JSON.stringify(s.slice(0, 30))}`;
 }
 
 export const SIGNATURE_UNREADABLE_MESSAGE = "We couldn't read your signature. Please sign again.";

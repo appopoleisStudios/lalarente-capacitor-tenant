@@ -11,8 +11,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import SignatureCapture, { SignatureCaptureRef } from './SignatureCapture';
-import { reportApiError } from '@/src/core/observability/sentry';
-import { describeSignatureData, SIGNATURE_UNREADABLE_MESSAGE } from '../utils/signatureImage';
+import { reportApiError, reportSignaturePadFailure } from '@/src/core/observability/sentry';
+import { SIGNATURE_UNREADABLE_MESSAGE } from '../utils/signatureImage';
 
 interface SignatureModalProps {
   visible: boolean;
@@ -47,14 +47,7 @@ export default function SignatureModal({
   // again and tell us the shape of what came back — never the image.
   const handleUnreadable = (data: string, padDiag?: Record<string, unknown>) => {
     setHasSignature(false);
-    reportApiError(
-      new Error(
-        `Unreadable signature image: ${describeSignatureData(data)}` +
-          (padDiag ? ` pad=${JSON.stringify(padDiag)}` : '')
-      ),
-      'lease_signatures',
-      'insert'
-    );
+    reportSignaturePadFailure(data, padDiag);
     Alert.alert('Please sign again', SIGNATURE_UNREADABLE_MESSAGE);
   };
 
@@ -150,7 +143,7 @@ export default function SignatureModal({
           </View>
 
           {/* Signature Canvas */}
-          <View style={styles.canvasContainer}>
+          <View testID="signature-canvas-container" style={styles.canvasContainer}>
             <View style={styles.canvasBorder}>
               <SignatureCapture
                 ref={signatureRef}
@@ -238,6 +231,8 @@ const styles = StyleSheet.create({
   },
   canvasContainer: {
     flex: 1,
+    // CT7-077: the pad only loads once it has a size; never let it collapse
+    minHeight: 180,
     padding: 16,
   },
   canvasBorder: {

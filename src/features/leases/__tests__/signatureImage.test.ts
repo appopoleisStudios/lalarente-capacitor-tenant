@@ -48,6 +48,8 @@ describe('signature image data (CT7-077)', () => {
   it('treats a pad still opening as not laid out', () => {
     expect(isPadLaidOut(360, 0)).toBe(false);
     expect(isPadLaidOut(0, 400)).toBe(false);
+    // a small pad still loads (it must never be left unusable)
+    expect(isPadLaidOut(300, 60)).toBe(true);
     expect(isPadLaidOut(360, 420)).toBe(true);
   });
 

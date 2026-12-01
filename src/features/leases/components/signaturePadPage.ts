@@ -11,7 +11,8 @@ import libraryHtml from 'react-native-signature-canvas/h5/html';
  * signaturePad, resizeCanvas, readSignature) and re-sizes the bitmap whenever
  * it doesn't match the canvas on screen: when the page is resized, at the
  * first touch of a stroke (before the pad sees it) and right before the
- * signature is read. resizeCanvas() keeps the strokes already drawn. If the
+ * signature is read — only when it is 0 px or nothing is drawn yet (a redraw
+ * can drop short strokes). If the
  * export would still be empty, it reports the sizes so the next failure
  * explains itself.
  */
@@ -21,9 +22,15 @@ export const PAD_FIT_SCRIPT = `
   function fit() {
     try {
       var r = Math.max(window.devicePixelRatio || 1, 1);
-      var w = Math.round(canvas.clientWidth * r);
-      var h = Math.round(canvas.clientHeight * r);
-      if (w > 0 && h > 0 && (canvas.width !== w || canvas.height !== h)) resizeCanvas();
+      // the library's own conversion: canvas.width = clientWidth * ratio (truncated)
+      var w = Math.floor(canvas.clientWidth * r);
+      var h = Math.floor(canvas.clientHeight * r);
+      if (w <= 0 || h <= 0) return;
+      var blank = canvas.width === 0 || canvas.height === 0;
+      var mismatch = canvas.width !== w || canvas.height !== h;
+      // Never re-size a pad that has a size and has been drawn on: the redraw
+      // can drop short strokes. A 0 px one shows nothing, so it can only gain.
+      if (blank || (mismatch && signaturePad && signaturePad.isEmpty())) resizeCanvas();
     } catch (e) {}
   }
   window.__padFit = fit;
