@@ -29,7 +29,20 @@ GUARDS=(
   android-sheets-owner       # CT7-046: owner bottom sheets clear of the nav bar
   android-sheets-tenant      # CT7-046: tenant bottom sheets clear of the nav bar
   android-sheets-vendor      # CT7-046: vendor bottom sheets clear of the nav bar
+  slow:android-lease-sign-guard  # CT7-077: signing on a slow phone (pad opens late)
 )
+# Run only the named guards: scripts/run-android-guards.sh android-lease-sign-guard
+[[ $# -gt 0 ]] && GUARDS=("$@")
+
+# CT7-077: a "slow:" guard runs with every animation 10x slower, so pop-ups are
+# still opening when their content loads — as on a slower phone (Navin's
+# Samsung). The emulator alone finishes first and hid the bug.
+set_animation_scale() {
+  local k
+  for k in window_animation_scale transition_animation_scale animator_duration_scale; do
+    adb -s "$DEVICE" shell settings put global "$k" "$1" >/dev/null 2>&1 || return 1
+  done
+}
 
 run_guard() {
   local name="$1" extra=() status=0
@@ -80,6 +93,14 @@ run_guard() {
 
 PASS=(); FAIL=()
 for g in "${GUARDS[@]}"; do
+  if [[ "$g" == slow:* ]]; then
+    if ! set_animation_scale 10; then
+      echo "✗ $g: could not slow the animations" >&2; FAIL+=("$g"); continue
+    fi
+    if run_guard "${g#slow:}"; then PASS+=("$g"); else FAIL+=("$g"); fi
+    set_animation_scale 1 || echo "⚠ could not restore animation speed on $DEVICE" >&2
+    continue
+  fi
   if run_guard "$g"; then PASS+=("$g"); else FAIL+=("$g"); fi
 done
 echo "Passed (${#PASS[@]}): ${PASS[*]:-}"

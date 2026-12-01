@@ -1923,6 +1923,50 @@ Found while testing on the Android emulator with a real on-screen keyboard.
         with the keyboard up; lifecycle-06 posts a comment with one tap
         (both LC-comments posted; owner inspection steps green).
 
+## CT7-077 🔴 "Signing Failed — Invalid base64 signature data" (tenant, owner, inspections) — fixed
+
+- **Reported:** client, 2026-12-01 — tenant signing a lease on an Android
+  phone (Samsung): "Signing Failed / Invalid base64 signature data".
+- **Evidence:** the pad only passes on data starting with `data:`, and of
+  that only `data:,` (an empty canvas export) fails the check. On his second
+  report his scribbles didn't show at all: the canvas bitmap was 0 px. The same
+  phone signed once in between (23:04), so it depends on timing.
+- **Cause:** the signature pad (`react-native-signature-canvas`, a WebView)
+  sizes its canvas bitmap once, when its page loads, from the WebView's size,
+  and never again (no resize handling). When the page loads before the WebView
+  has its size, the bitmap stays 0 px: strokes are recorded but nothing is
+  drawn, and the export is `data:,`, which the upload check rejected with the
+  raw "Invalid base64" text. Not reproduced on the emulator (it loads after
+  layout every time, also with animations 10× slower). The pad code was
+  unchanged since January; until CT7-043 (18 Nov) nobody could reach Confirm
+  on Android, so this was hidden behind it.
+- **Fix:** a script on the pad's page (`signaturePadPage.ts`, run after the
+  library's) re-sizes the bitmap whenever it doesn't match the canvas on
+  screen — on resize, at the first touch of a stroke and before reading —
+  keeping the strokes; if it still has no size, it reports the sizes and
+  WebView version. `SignatureCapture` also mounts the pad only once its
+  container has a real size. An unusable image is never uploaded: the pad
+  resets, the user sees "We couldn't read your signature. Please sign again."
+  and Sentry gets the data's length/start and the pad's sizes (never the
+  image). The upload check uses the same rule and message. Shared by owner,
+  tenant and inspection signing.
+- **Acceptance criteria:**
+  - [x] Jest `SignatureCapture.test.tsx`: no canvas at 0 height; remount on a
+        resize before drawing, not after; `data:,` never reaches save and resets
+        the pad; the modal asks to sign again and saves nothing.
+        `signatureImage.test.ts`: `data:,` rejected, real/line-wrapped images
+        accepted, `uploadSignature('data:,')` uploads nothing. 6 tests fail
+        without the fix.
+  - [x] Jest `signaturePadPage.test.ts` runs the page script on a fake 0 px
+        canvas: sized at the first touch, on resize and before reading; a
+        correctly sized pad is left alone; sizes reported when still 0.
+  - [ ] On the release APK: a test build that starts the pad at 0 px shows
+        the strokes and signs (device proof of the page script); lifecycle 05 + 06 and android-lease-sign-guard green. Not while the client is
+        testing on the shared fixture accounts (CT7-039).
+  - [ ] Navin signs on his phone with the fixed build.
+  - Also added (general coverage, did not reproduce this bug):
+    `slow:android-lease-sign-guard` signs with animations 10× slower.
+
 ## CT7-076 🟠 "Apply" offered on a property with a lease already offered; raw database error (tenant) — fixed
 
 - **Reported:** client, build 15, 2026-11-28 — 96 De Waal, "Submit Application" →

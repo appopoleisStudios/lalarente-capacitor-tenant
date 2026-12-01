@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import SignatureCapture, { SignatureCaptureRef } from './SignatureCapture';
 import { reportApiError } from '@/src/core/observability/sentry';
+import { describeSignatureData, SIGNATURE_UNREADABLE_MESSAGE } from '../utils/signatureImage';
 
 interface SignatureModalProps {
   visible: boolean;
@@ -40,6 +41,21 @@ export default function SignatureModal({
   const handleClear = () => {
     signatureRef.current?.clearSignature();
     setHasSignature(false);
+  };
+
+  // CT7-077: the pad gave back no usable image (it has reset itself). Ask
+  // again and tell us the shape of what came back — never the image.
+  const handleUnreadable = (data: string, padDiag?: Record<string, unknown>) => {
+    setHasSignature(false);
+    reportApiError(
+      new Error(
+        `Unreadable signature image: ${describeSignatureData(data)}` +
+          (padDiag ? ` pad=${JSON.stringify(padDiag)}` : '')
+      ),
+      'lease_signatures',
+      'insert'
+    );
+    Alert.alert('Please sign again', SIGNATURE_UNREADABLE_MESSAGE);
   };
 
   const handleSave = async (signature: string) => {
@@ -141,6 +157,7 @@ export default function SignatureModal({
                 onSave={handleSave}
                 onEmpty={handleEmpty}
                 onBegin={handleSignatureChange}
+                onUnreadable={handleUnreadable}
               />
             </View>
             <Text style={styles.signHereText}>Sign here</Text>
