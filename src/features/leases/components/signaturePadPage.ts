@@ -11,10 +11,9 @@ import libraryHtml from 'react-native-signature-canvas/h5/html';
  * signaturePad, resizeCanvas, readSignature) and re-sizes the bitmap whenever
  * it doesn't match the canvas on screen: when the page is resized, at the
  * first touch of a stroke (before the pad sees it) and right before the
- * signature is read — only when it is 0 px or nothing is drawn yet (a redraw
- * can drop short strokes). Strokes recorded on a 0 px pad were never visible
- * and may not survive the redraw, so then the pad is cleared and the app asks
- * to sign again (padReset). If the
+ * signature is read. If strokes were already recorded (invisible on a 0 px
+ * pad, stretched on a resized one, and the library's redraw can drop short
+ * ones) the pad is cleared and the app asks to sign again (padReset). If the
  * export would still be empty, it reports the sizes so the next failure
  * explains itself.
  */
@@ -31,17 +30,17 @@ export const PAD_FIT_SCRIPT = `
       var blank = canvas.width === 0 || canvas.height === 0;
       var mismatch = canvas.width !== w || canvas.height !== h;
       var drawn = signaturePad && !signaturePad.isEmpty();
-      if (blank && drawn) {
-        // Strokes drawn on a 0 px pad were never shown, and the library's
-        // redraw can drop short ones: start clean and ask to sign again.
-        resizeCanvas();
+      if (!blank && !mismatch) return false;
+      resizeCanvas();
+      if (drawn) {
+        // Strokes drawn on a 0 px pad were never shown; on a pad that changed
+        // size they would be stretched; and the library's redraw can drop
+        // short ones. Never keep a distorted or partial signature: start
+        // clean and ask to sign again.
         signaturePad.clear();
         post({ padReset: true });
         return true;
       }
-      // Never re-size a pad that has a size and has been drawn on: the redraw
-      // can drop short strokes.
-      if (blank || (mismatch && !drawn)) resizeCanvas();
     } catch (e) {}
     return false;
   }

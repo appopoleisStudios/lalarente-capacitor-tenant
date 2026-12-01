@@ -185,7 +185,7 @@ export function reportSignaturePadFailure(data: string, pad?: Record<string, unk
     },
     extra: {
       dataLength: (data || '').length,
-      dataPrefix: /^data:[\w/+.;=-]*$/.test(prefix) ? prefix : 'not a data URL',
+      dataPrefix: /^data:(image\/(png|jpeg|svg\+xml)(;base64)?)?$/.test(prefix) ? prefix : 'other',
       canvasW: num('canvasW'),
       canvasH: num('canvasH'),
       clientW: num('clientW'),

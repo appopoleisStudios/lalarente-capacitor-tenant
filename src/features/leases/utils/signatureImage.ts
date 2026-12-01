@@ -15,7 +15,10 @@ export function signatureBase64(data: string): string {
   return (data || '').replace(/\s+/g, '').replace(/^data:[^,]*,/, '');
 }
 
-/** True for an image data URL (or bare base64) with a real picture in it. */
+/**
+ * True for a well-formed image data URL (or bare base64) of plausible size.
+ * Checks the format only — not that the image decodes or shows a signature.
+ */
 export function isUsableSignatureImage(data: string): boolean {
   const compact = (data || '').replace(/\s+/g, '');
   if (compact.startsWith('data:') && !/^data:image\/[\w.+-]+;base64,/.test(compact)) return false;

@@ -37,12 +37,35 @@ GUARDS=(
 # CT7-077: a "slow:" guard runs with every animation 10x slower, so pop-ups are
 # still opening when their content loads — as on a slower phone (Navin's
 # Samsung). The emulator alone finishes first and hid the bug.
+ANIM_KEYS=(window_animation_scale transition_animation_scale animator_duration_scale)
+ANIM_SAVED=()
 set_animation_scale() {
   local k
-  for k in window_animation_scale transition_animation_scale animator_duration_scale; do
+  for k in "${ANIM_KEYS[@]}"; do
     adb -s "$DEVICE" shell settings put global "$k" "$1" >/dev/null 2>&1 || return 1
   done
 }
+save_animation_scales() {
+  local k v
+  ANIM_SAVED=()
+  for k in "${ANIM_KEYS[@]}"; do
+    v="$(adb -s "$DEVICE" shell settings get global "$k" 2>/dev/null | tr -d '\r')"
+    [[ -z "$v" || "$v" == null ]] && v=1
+    ANIM_SAVED+=("$v")
+  done
+}
+# Puts back the values saved before slowing down — also after a failure or Ctrl-C.
+restore_animation_scales() {
+  local i ok=0
+  [[ ${#ANIM_SAVED[@]} -eq 0 ]] && return 0
+  for i in "${!ANIM_KEYS[@]}"; do
+    adb -s "$DEVICE" shell settings put global "${ANIM_KEYS[$i]}" "${ANIM_SAVED[$i]}" >/dev/null 2>&1 || ok=1
+  done
+  [[ $ok == 0 ]] && ANIM_SAVED=()
+  return $ok
+}
+trap 'restore_animation_scales || echo "⚠ could not restore animation speed on $DEVICE" >&2' EXIT
+trap 'exit 130' INT TERM
 
 run_guard() {
   local name="$1" extra=() status=0
@@ -94,11 +117,14 @@ run_guard() {
 PASS=(); FAIL=()
 for g in "${GUARDS[@]}"; do
   if [[ "$g" == slow:* ]]; then
+    save_animation_scales
     if ! set_animation_scale 10; then
-      echo "✗ $g: could not slow the animations" >&2; FAIL+=("$g"); continue
+      echo "✗ $g: could not slow the animations" >&2; FAIL+=("$g")
+      restore_animation_scales || echo "⚠ could not restore animation speed on $DEVICE" >&2
+      continue
     fi
     if run_guard "${g#slow:}"; then PASS+=("$g"); else FAIL+=("$g"); fi
-    set_animation_scale 1 || echo "⚠ could not restore animation speed on $DEVICE" >&2
+    restore_animation_scales || echo "⚠ could not restore animation speed on $DEVICE" >&2
     continue
   fi
   if run_guard "$g"; then PASS+=("$g"); else FAIL+=("$g"); fi

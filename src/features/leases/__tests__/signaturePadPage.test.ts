@@ -126,6 +126,14 @@ describe('signature pad page fit script (CT7-077)', () => {
     expect(p.libraryRead).toHaveBeenCalled();
   });
 
+  it('a pad resized after drawing is cleared and asks to sign again (never stretched)', () => {
+    const p = page({ clientW: 320, clientH: 300, width: 640, height: 400, drawn: true });
+    p.fire('window:resize');
+    expect(p.canvas.height).toBe(600);
+    expect(p.pad.clear).toHaveBeenCalled();
+    expect(JSON.parse(p.posted[0])).toEqual({ padReset: true });
+  });
+
   it('matches the library at fractional pixel ratios (no needless re-size)', () => {
     const p = page({ clientW: 321, clientH: 300, width: 842, height: 787, dpr: 2.625 });
     p.fire('window:resize');
