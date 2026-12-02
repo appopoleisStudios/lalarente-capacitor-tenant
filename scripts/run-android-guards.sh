@@ -45,21 +45,28 @@ set_animation_scale() {
     adb -s "$DEVICE" shell settings put global "$k" "$1" >/dev/null 2>&1 || return 1
   done
 }
+# Reads all three first; nothing is saved (and the caller must not slow the
+# device) unless every read succeeded. "null" = not set: restored by deleting.
 save_animation_scales() {
-  local k v
-  ANIM_SAVED=()
+  local k v snapshot=()
   for k in "${ANIM_KEYS[@]}"; do
-    v="$(adb -s "$DEVICE" shell settings get global "$k" 2>/dev/null | tr -d '\r')"
-    [[ -z "$v" || "$v" == null ]] && v=1
-    ANIM_SAVED+=("$v")
+    v="$(adb -s "$DEVICE" shell settings get global "$k" 2>/dev/null)" || return 1
+    v="${v//$'\r'/}"
+    [[ -z "$v" ]] && return 1
+    snapshot+=("$v")
   done
+  ANIM_SAVED=("${snapshot[@]}")
 }
 # Puts back the values saved before slowing down — also after a failure or Ctrl-C.
 restore_animation_scales() {
   local i ok=0
-  [[ ${#ANIM_SAVED[@]} -eq 0 ]] && return 0
+  [[ ${#ANIM_SAVED[@]} -eq ${#ANIM_KEYS[@]} ]] || return 0
   for i in "${!ANIM_KEYS[@]}"; do
-    adb -s "$DEVICE" shell settings put global "${ANIM_KEYS[$i]}" "${ANIM_SAVED[$i]}" >/dev/null 2>&1 || ok=1
+    if [[ "${ANIM_SAVED[$i]}" == null ]]; then
+      adb -s "$DEVICE" shell settings delete global "${ANIM_KEYS[$i]}" >/dev/null 2>&1 || ok=1
+    else
+      adb -s "$DEVICE" shell settings put global "${ANIM_KEYS[$i]}" "${ANIM_SAVED[$i]}" >/dev/null 2>&1 || ok=1
+    fi
   done
   [[ $ok == 0 ]] && ANIM_SAVED=()
   return $ok
@@ -117,7 +124,10 @@ run_guard() {
 PASS=(); FAIL=()
 for g in "${GUARDS[@]}"; do
   if [[ "$g" == slow:* ]]; then
-    save_animation_scales
+    if ! save_animation_scales; then
+      echo "✗ $g: could not read the animation settings — not slowing the device" >&2
+      FAIL+=("$g"); continue
+    fi
     if ! set_animation_scale 10; then
       echo "✗ $g: could not slow the animations" >&2; FAIL+=("$g")
       restore_animation_scales || echo "⚠ could not restore animation speed on $DEVICE" >&2
