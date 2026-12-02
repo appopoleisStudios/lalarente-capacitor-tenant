@@ -73,8 +73,10 @@ appId: com.lalarente.app
 - assertVisible: ".*Application Pending.*"
 - tapOn:
     id: "tenant-property-apply"
-- assertVisible: ".*already have a pending application.*"
-- tapOn: "OK"
+# CT7-076 wording (openApplication.ts): "Application in progress" with
+# Not now / View Applications (Android shows the buttons in capitals)
+- assertVisible: ".*already have an application in progress for this property.*"
+- tapOn: "(?i)not now"
 - assertNotVisible: "Apply for Property"
 - openLink: lalarenteapp://(tenant)/application-status
 - extendedWaitUntil:
