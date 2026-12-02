@@ -49,6 +49,8 @@ set_animation_scale() {
 # device) unless every read succeeded. "null" = not set: restored by deleting.
 save_animation_scales() {
   local k v snapshot=()
+  # an earlier snapshot not yet restored is the device's real setting: keep it
+  [[ ${#ANIM_SAVED[@]} -gt 0 ]] && return 1
   for k in "${ANIM_KEYS[@]}"; do
     v="$(adb -s "$DEVICE" shell settings get global "$k" 2>/dev/null)" || return 1
     v="${v//$'\r'/}"
@@ -125,7 +127,7 @@ PASS=(); FAIL=()
 for g in "${GUARDS[@]}"; do
   if [[ "$g" == slow:* ]]; then
     if ! save_animation_scales; then
-      echo "✗ $g: could not read the animation settings — not slowing the device" >&2
+      echo "✗ $g: could not read the animation settings (or an earlier slow guard's are not restored yet) — not slowing the device" >&2
       FAIL+=("$g"); continue
     fi
     if ! set_animation_scale 10; then

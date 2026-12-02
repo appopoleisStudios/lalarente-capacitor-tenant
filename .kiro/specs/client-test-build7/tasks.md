@@ -1942,9 +1942,12 @@ Found while testing on the Android emulator with a real on-screen keyboard.
   on Android, so this was hidden behind it.
 - **Fix:** a script on the pad's page (`signaturePadPage.ts`, run after the
   library's) re-sizes the bitmap whenever it doesn't match the canvas on
-  screen — on resize, at the first touch of a stroke and before reading —
-  keeping the strokes; if it still has no size, it reports the sizes and
-  WebView version. `SignatureCapture` also mounts the pad only once its
+  screen — on resize, at the first touch of a stroke (before the pad sees it)
+  and before reading. If strokes were already recorded (invisible on a 0 px
+  pad, stretched on a resized one, and the library's redraw can drop short
+  ones) the pad is cleared and the app asks to sign again — a signature is
+  never saved distorted or partial. If the canvas still has no size at read
+  time, it reports the sizes and WebView version. `SignatureCapture` also mounts the pad only once its
   container has a real size. An unusable image is never uploaded: the pad
   resets, the user sees "We couldn't read your signature. Please sign again."
   and Sentry gets the data's length/start and the pad's sizes (never the
