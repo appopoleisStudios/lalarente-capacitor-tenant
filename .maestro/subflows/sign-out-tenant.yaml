@@ -18,11 +18,16 @@ appId: com.lalarente.app
 - waitForAnimationToEnd:
     timeout: 2500
 
-- scrollUntilVisible:
-    element:
-      text: ".*Sign Out.*"
-    direction: DOWN
-    timeout: 15000
+# Scroll in steps and look after each: scrollUntilVisible never "saw" Sign
+# Out on a real Samsung Galaxy F42 (2 Dec 2026) although it was on screen,
+# while assertVisible/tapOn found it. Works the same on the emulator.
+- repeat:
+    while:
+      notVisible: ".*Sign Out.*"
+    times: 8
+    commands:
+      - scroll
+- assertVisible: ".*Sign Out.*"
 
 - tapOn:
     text: ".*Sign Out.*"
