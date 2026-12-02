@@ -1,6 +1,11 @@
 import { supabase } from '../../../lib/supabase';
 import { decode } from 'base64-arraybuffer';
 import { reportApiError } from '@/src/core/observability/sentry';
+import {
+  isUsableSignatureImage,
+  signatureBase64,
+  SIGNATURE_UNREADABLE_MESSAGE,
+} from '../utils/signatureImage';
 
 // Custom error types for better error handling
 export class StorageUploadError extends Error {
@@ -74,18 +79,10 @@ function validateSignatureData(base64Signature: string): void {
     throw new ValidationError('Signature data is empty');
   }
 
-  // Remove data URL prefix if present
-  const base64Data = base64Signature.replace(/^data:image\/\w+;base64,/, '');
-
-  // Check if it's valid base64
-  const base64Regex = /^[A-Za-z0-9+/]*={0,2}$/;
-  if (!base64Regex.test(base64Data)) {
-    throw new ValidationError('Invalid base64 signature data');
-  }
-
-  // Check minimum size (empty signatures are usually very small)
-  if (base64Data.length < 100) {
-    throw new ValidationError('Signature data is too small - please draw your signature');
+  // CT7-077: an empty canvas export ("data:,") or other non-image data asks
+  // the user to sign again; it never shows "Invalid base64" to anyone.
+  if (!isUsableSignatureImage(base64Signature)) {
+    throw new ValidationError(SIGNATURE_UNREADABLE_MESSAGE);
   }
 }
 
@@ -122,7 +119,7 @@ export async function uploadSignature(
   for (let attempt = 0; attempt <= RETRY_CONFIG.maxRetries; attempt++) {
     try {
       // Remove data URL prefix if present
-      const base64Data = base64Signature.replace(/^data:image\/\w+;base64,/, '');
+      const base64Data = signatureBase64(base64Signature);
 
       // Convert base64 to array buffer
       let arrayBuffer: ArrayBuffer;

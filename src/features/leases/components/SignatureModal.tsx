@@ -11,7 +11,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import SignatureCapture, { SignatureCaptureRef } from './SignatureCapture';
-import { reportApiError } from '@/src/core/observability/sentry';
+import { reportApiError, reportSignaturePadFailure } from '@/src/core/observability/sentry';
+import { SIGNATURE_UNREADABLE_MESSAGE } from '../utils/signatureImage';
 
 interface SignatureModalProps {
   visible: boolean;
@@ -40,6 +41,21 @@ export default function SignatureModal({
   const handleClear = () => {
     signatureRef.current?.clearSignature();
     setHasSignature(false);
+  };
+
+  // CT7-077: the pad gave back no usable image (it has reset itself). Ask
+  // again and tell us the shape of what came back — never the image.
+  const handleUnreadable = (data: string, padDiag?: Record<string, unknown>) => {
+    setHasSignature(false);
+    reportSignaturePadFailure(data, padDiag);
+    Alert.alert('Please sign again', SIGNATURE_UNREADABLE_MESSAGE);
+  };
+
+  // CT7-077: strokes drawn on a 0 px pad were never shown; the pad cleared them.
+  const handlePadReset = () => {
+    setHasSignature(false);
+    reportSignaturePadFailure('padReset');
+    Alert.alert('Please sign again', SIGNATURE_UNREADABLE_MESSAGE);
   };
 
   const handleSave = async (signature: string) => {
@@ -134,13 +150,15 @@ export default function SignatureModal({
           </View>
 
           {/* Signature Canvas */}
-          <View style={styles.canvasContainer}>
+          <View testID="signature-canvas-container" style={styles.canvasContainer}>
             <View style={styles.canvasBorder}>
               <SignatureCapture
                 ref={signatureRef}
                 onSave={handleSave}
                 onEmpty={handleEmpty}
                 onBegin={handleSignatureChange}
+                onUnreadable={handleUnreadable}
+                onReset={handlePadReset}
               />
             </View>
             <Text style={styles.signHereText}>Sign here</Text>
@@ -221,6 +239,9 @@ const styles = StyleSheet.create({
   },
   canvasContainer: {
     flex: 1,
+    // CT7-077: the pad only loads once it has a size; never let it collapse
+    // (small enough that Clear / Confirm stay on a 480 pt high screen)
+    minHeight: 120,
     padding: 16,
   },
   canvasBorder: {

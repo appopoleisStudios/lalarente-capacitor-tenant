@@ -29,7 +29,52 @@ GUARDS=(
   android-sheets-owner       # CT7-046: owner bottom sheets clear of the nav bar
   android-sheets-tenant      # CT7-046: tenant bottom sheets clear of the nav bar
   android-sheets-vendor      # CT7-046: vendor bottom sheets clear of the nav bar
+  slow:android-lease-sign-guard  # CT7-077: signing on a slow phone (pad opens late)
 )
+# Run only the named guards: scripts/run-android-guards.sh android-lease-sign-guard
+[[ $# -gt 0 ]] && GUARDS=("$@")
+
+# CT7-077: a "slow:" guard runs with every animation 10x slower, so pop-ups are
+# still opening when their content loads — as on a slower phone (Navin's
+# Samsung). The emulator alone finishes first and hid the bug.
+ANIM_KEYS=(window_animation_scale transition_animation_scale animator_duration_scale)
+ANIM_SAVED=()
+set_animation_scale() {
+  local k
+  for k in "${ANIM_KEYS[@]}"; do
+    adb -s "$DEVICE" shell settings put global "$k" "$1" >/dev/null 2>&1 || return 1
+  done
+}
+# Reads all three first; nothing is saved (and the caller must not slow the
+# device) unless every read succeeded. "null" = not set: restored by deleting.
+save_animation_scales() {
+  local k v snapshot=()
+  # an earlier snapshot not yet restored is the device's real setting: keep it
+  [[ ${#ANIM_SAVED[@]} -gt 0 ]] && return 1
+  for k in "${ANIM_KEYS[@]}"; do
+    v="$(adb -s "$DEVICE" shell settings get global "$k" 2>/dev/null)" || return 1
+    v="${v//$'\r'/}"
+    [[ -z "$v" ]] && return 1
+    snapshot+=("$v")
+  done
+  ANIM_SAVED=("${snapshot[@]}")
+}
+# Puts back the values saved before slowing down — also after a failure or Ctrl-C.
+restore_animation_scales() {
+  local i ok=0
+  [[ ${#ANIM_SAVED[@]} -eq ${#ANIM_KEYS[@]} ]] || return 0
+  for i in "${!ANIM_KEYS[@]}"; do
+    if [[ "${ANIM_SAVED[$i]}" == null ]]; then
+      adb -s "$DEVICE" shell settings delete global "${ANIM_KEYS[$i]}" >/dev/null 2>&1 || ok=1
+    else
+      adb -s "$DEVICE" shell settings put global "${ANIM_KEYS[$i]}" "${ANIM_SAVED[$i]}" >/dev/null 2>&1 || ok=1
+    fi
+  done
+  [[ $ok == 0 ]] && ANIM_SAVED=()
+  return $ok
+}
+trap 'restore_animation_scales || echo "⚠ could not restore animation speed on $DEVICE" >&2' EXIT
+trap 'exit 130' INT TERM
 
 run_guard() {
   local name="$1" extra=() status=0
@@ -80,6 +125,20 @@ run_guard() {
 
 PASS=(); FAIL=()
 for g in "${GUARDS[@]}"; do
+  if [[ "$g" == slow:* ]]; then
+    if ! save_animation_scales; then
+      echo "✗ $g: could not read the animation settings (or an earlier slow guard's are not restored yet) — not slowing the device" >&2
+      FAIL+=("$g"); continue
+    fi
+    if ! set_animation_scale 10; then
+      echo "✗ $g: could not slow the animations" >&2; FAIL+=("$g")
+      restore_animation_scales || echo "⚠ could not restore animation speed on $DEVICE" >&2
+      continue
+    fi
+    if run_guard "${g#slow:}"; then PASS+=("$g"); else FAIL+=("$g"); fi
+    restore_animation_scales || echo "⚠ could not restore animation speed on $DEVICE" >&2
+    continue
+  fi
   if run_guard "$g"; then PASS+=("$g"); else FAIL+=("$g"); fi
 done
 echo "Passed (${#PASS[@]}): ${PASS[*]:-}"

@@ -166,6 +166,37 @@ export function sanitizeComponentStack(componentStack: string | null | undefined
     .join('\n');
 }
 
+/**
+ * CT7-077: the signature pad gave back no usable image. Sends only numbers,
+ * the data URL's prefix (never its payload) and the WebView's Chrome version —
+ * reportApiError would replace the message with "API error".
+ */
+export function reportSignaturePadFailure(data: string, pad?: Record<string, unknown>): void {
+  if (!env.sentry.dsn) return;
+  const p = pad || {};
+  const num = (k: string) => (typeof p[k] === 'number' ? (p[k] as number) : null);
+  const ua = typeof p.ua === 'string' ? p.ua : '';
+  const prefix = (data || '').slice(0, 40).split(',')[0];
+  Sentry.captureMessage('Signature pad returned no usable image', {
+    level: 'error',
+    tags: {
+      feature: 'signature_pad',
+      webview: ua.match(/Chrome\/([\d.]+)/)?.[1] ?? 'unknown',
+    },
+    extra: {
+      dataLength: (data || '').length,
+      dataPrefix: /^data:(image\/(png|jpeg|svg\+xml)(;base64)?)?$/.test(prefix) ? prefix : 'other',
+      canvasW: num('canvasW'),
+      canvasH: num('canvasH'),
+      clientW: num('clientW'),
+      clientH: num('clientH'),
+      innerW: num('innerW'),
+      innerH: num('innerH'),
+      dpr: num('dpr'),
+    },
+  });
+}
+
 export function reportApiError(
   error: unknown,
   table: string,
