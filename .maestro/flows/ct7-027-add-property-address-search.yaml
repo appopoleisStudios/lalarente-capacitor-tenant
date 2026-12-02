@@ -23,7 +23,9 @@ appId: com.lalarente.app
 - tapOn: "24 Fricker Road, Illovo, Sandton, South Africa"
 - waitForAnimationToEnd:
     timeout: 3000
-- hideKeyboard
+# Close the keyboard by tapping a label: hideKeyboard presses Back on Android,
+# and when the keyboard has already closed (real Samsung, 2 Dec) that left the screen.
+- tapOn: "Search address"
 # fields filled from Google
 - assertVisible: "24 Fricker Road"
 - assertVisible: ".*Gauteng.*"

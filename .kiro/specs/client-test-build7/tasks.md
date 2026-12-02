@@ -1541,10 +1541,17 @@ created_at timestamp)`.
   whole LocationPicker — map _and_ Google Places search — because the map
   (react-native-maps) crashed. Only Edit Property kept the search.
 - **Acceptance criteria:**
-  - [ ] Add Property has Google Places address search (SA only) that fills
+  - [x] Add Property has Google Places address search (SA only) that fills
         street, city, province, postal code — without the map component.
   - [ ] Edit Property search verified on the release APK.
-  - [ ] Maestro flow types an address and picks a suggestion.
+  - [x] Maestro flow types an address and picks a suggestion
+        (`ct7-027-add-property-address-search`) — now in
+        `scripts/run-android-guards.sh`, so it runs on every build (before
+        2 Dec 2026 it existed but no release check ran it). Passed on build 16
+        on a real Samsung Galaxy F42 (SM-E426B, Android 13): suggestion picked,
+        street / Sandton / 2196 / Gauteng filled. Its hideKeyboard step
+        pressed Back on the phone (keyboard already closed) and left the
+        screen; it now taps a label instead.
 
 ## CT7-028 🟠 Sign-in errors should say what went wrong ✅ (PR #239)
 
