@@ -15,7 +15,14 @@ appId: com.lalarente.app
           visible:
             id: tab-profile
           timeout: 30000
+      # the loaded header (not the loading placeholder) with the tenant's own
+      # name; TENANT_NAME comes from the database (run-android-guards.sh)
+      - extendedWaitUntil:
+          visible:
+            id: tenant-dashboard-header
+          timeout: 20000
       - assertVisible: "Welcome back,"
+      - assertVisible: "${TENANT_NAME}"
       # the name line falls back to "Tenant" when the profile didn't load
       - assertNotVisible: "Tenant"
       - assertNotVisible:

@@ -1,5 +1,8 @@
 # Release-gate smoke (CLAUDE.md step 4): each role's dashboard loads, and
-# sign-out → sign-in works. Run by scripts/run-android-guards.sh.
+# sign-out → sign-in works. Run by scripts/run-android-guards.sh, which passes
+# each account's name (OWNER_NAME, TENANT_NAME, VENDOR_NAME) from the database:
+# the name only shows once the dashboard's data has loaded (the loading
+# placeholder has no name), so a dashboard that never loads fails here.
 appId: com.lalarente.app
 ---
 - launchApp
@@ -12,7 +15,7 @@ appId: com.lalarente.app
       id: tab-owner-profile
     timeout: 30000
 - extendedWaitUntil:
-    visible: ".*Portfolio Dashboard.*"
+    visible: "Welcome back, ${OWNER_NAME}"
     timeout: 20000
 - takeScreenshot: gate-owner-dashboard
 - runFlow: ../subflows/sign-out-owner.yaml
@@ -23,6 +26,13 @@ appId: com.lalarente.app
     visible:
       id: tab-profile
     timeout: 30000
+- extendedWaitUntil:
+    visible:
+      id: tenant-dashboard-header
+    timeout: 20000
+- assertVisible: "${TENANT_NAME}"
+- assertNotVisible:
+    id: "tenant-dashboard-error"
 - takeScreenshot: gate-tenant-dashboard
 - runFlow: ../subflows/sign-out-tenant.yaml
 
@@ -32,6 +42,9 @@ appId: com.lalarente.app
     visible:
       id: tab-vendor-profile
     timeout: 30000
+- extendedWaitUntil:
+    visible: "${VENDOR_NAME}"
+    timeout: 20000
 - takeScreenshot: gate-vendor-dashboard
 - runFlow: ../subflows/sign-out-vendor.yaml
 
@@ -41,5 +54,8 @@ appId: com.lalarente.app
     visible:
       id: tab-owner-profile
     timeout: 30000
+- extendedWaitUntil:
+    visible: "Welcome back, ${OWNER_NAME}"
+    timeout: 20000
 - takeScreenshot: gate-owner-signed-back-in
 - runFlow: ../subflows/sign-out-owner.yaml
