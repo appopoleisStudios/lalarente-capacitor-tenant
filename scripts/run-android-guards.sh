@@ -112,7 +112,9 @@ run_guard() {
     # Each dashboard must show its account's name (only the loaded dashboard
     # has it), so the flows get the names from the database.
     local rows n
-    if rows="$(scripts/e2e-db.sh "select email, full_name from profiles where email in ('$OWNER_EMAIL','$TENANT_EMAIL','${VENDOR_EMAIL:-}')")"; then
+    # SQL string literal: a ' inside is doubled
+    sql_str() { local q="'"; printf "'%s'" "${1//$q/$q$q}"; }
+    if rows="$(scripts/e2e-db.sh "select email, full_name from profiles where email in ($(sql_str "$OWNER_EMAIL"),$(sql_str "$TENANT_EMAIL"),$(sql_str "${VENDOR_EMAIL:-}"))")"; then
       for n in OWNER TENANT VENDOR; do
         local em="${n}_EMAIL" v
         v="$(jq -r --arg e "${!em:-}" '.[]? | select(.email == $e) | .full_name // empty' <<<"$rows" 2>/dev/null)"

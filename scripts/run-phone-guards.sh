@@ -33,7 +33,10 @@ DENOUT="$(a wm density)" && [ -n "$DENOUT" ] || fail_read density
 DEN="$(awk -F': ' '/Override/{print $2}' <<<"$DENOUT")" # empty = no override
 SO="$(a settings get global stay_on_while_plugged_in)" && [ -n "$SO" ] || fail_read stay-awake
 NAV="$(a settings get secure navigation_mode)" && [[ "$NAV" =~ ^[012]$ ]] || fail_read "navigation mode"
-NAV_OVERLAYS=(threebutton twobutton gestural)
+# the exact navigation-bar overlays that are on (the mode number alone can't
+# tell apart overlays that share it, e.g. two gesture overlays)
+nav_overlays() { local out; out="$(a cmd overlay list)" || return 1; awk '/^\[x\] .*navbar/{print $2}' <<<"$out" | sort; }
+NAVSET="$(nav_overlays)" || fail_read "navigation overlays"
 
 restore() {
   local bad=0
@@ -42,16 +45,21 @@ restore() {
   if [ -n "$DEN" ]; then a wm density "$DEN" || bad=1; else a wm density reset || bad=1; fi
   if [ "$SO" = null ]; then a settings delete global stay_on_while_plugged_in >/dev/null || bad=1
   else a settings put global stay_on_while_plugged_in "$SO" || bad=1; fi
-  a cmd overlay enable-exclusive --category \
-    "com.android.internal.systemui.navbar.${NAV_OVERLAYS[$NAV]}" >/dev/null || bad=1
-  local i navok=1
+  local cur p i navok=1
+  if cur="$(nav_overlays)"; then
+    for p in $NAVSET; do grep -qx "$p" <<<"$cur" || a cmd overlay enable "$p" >/dev/null || bad=1; done
+    for p in $cur; do grep -qx "$p" <<<"$NAVSET" || a cmd overlay disable "$p" >/dev/null || bad=1; done
+  else
+    bad=1
+  fi
   for i in 1 2 3 4 5 6 7 8 9 10; do # the switch takes a few seconds
-    [ "$(a settings get secure navigation_mode)" = "$NAV" ] && { navok=0; break; }
+    [ "$(nav_overlays)" = "$NAVSET" ] && [ "$(a settings get secure navigation_mode)" = "$NAV" ] \
+      && { navok=0; break; }
     sleep 1
   done
   [ $navok = 0 ] || bad=1
   if [ $bad = 0 ]; then
-    echo "restored: autofill, density ${DEN:-default}, stay-awake $SO, navigation mode $NAV"
+    echo "restored: autofill, density ${DEN:-default}, stay-awake $SO, navigation mode $NAV (${NAVSET//$'\n'/ })"
   else
     echo "⚠ could not restore every setting on $DEVICE (autofill=$AF density=${DEN:-default} stay-awake=$SO navigation=$NAV) — set them back by hand" >&2
   fi
