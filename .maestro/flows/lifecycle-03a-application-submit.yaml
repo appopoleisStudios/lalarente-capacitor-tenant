@@ -39,6 +39,13 @@ appId: com.lalarente.app
     timeout: 25000
 - waitForAnimationToEnd:
     timeout: 1500
+# Returning to a property shows its previous banner until the reload on focus
+# lands; the test account also has withdrawn applications here, so wait for
+# the NEW application's status before tapping View (build 16 gate: a quick tap
+# opened the old, withdrawn application).
+- extendedWaitUntil:
+    visible: "Application Submitted"
+    timeout: 20000
 - scrollUntilVisible:
     element:
       id: "tenant-property-view-application"

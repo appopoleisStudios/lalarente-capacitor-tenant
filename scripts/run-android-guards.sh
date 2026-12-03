@@ -31,6 +31,8 @@ GUARDS=(
   android-sheets-vendor      # CT7-046: vendor bottom sheets clear of the nav bar
   slow:android-lease-sign-guard  # CT7-077: signing on a slow phone (pad opens late)
   ct7-027-add-property-address-search  # CT7-027: Google address search fills the address
+  gate-smoke                 # release gate step 4: every role's dashboard; sign-out → sign-in
+  ct7-067-role-switch        # CT7-067: tenant after vendor sign-out sees their own dashboard (6×)
 )
 # Run only the named guards: scripts/run-android-guards.sh android-lease-sign-guard
 [[ $# -gt 0 ]] && GUARDS=("$@")

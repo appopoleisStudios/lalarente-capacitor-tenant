@@ -434,14 +434,14 @@ appId: com.lalarente.app
     visible: "My Lease"
     timeout: 20000
 - assertVisible: ".*${LC_PROPERTY_TITLE}.*"
-# the Sign button sits below the lease summary
+# the Sign button sits below the lease summary. Not centred: it is the last
+# thing on the page, so centring can never succeed (failed 3 Dec, emulator).
 - scrollUntilVisible:
     element:
       id: "tenant-lease-sign"
     direction: DOWN
     timeout: 30000
-    visibilityPercentage: 60
-    centerElement: true
+    visibilityPercentage: 100
 - waitForAnimationToEnd:
     timeout: 1500
 # the Additional Terms card sits ABOVE the Sign button (on a tall Android
@@ -490,8 +490,7 @@ appId: com.lalarente.app
       id: "tenant-lease-sign"
     direction: DOWN
     timeout: 20000
-    visibilityPercentage: 60
-    centerElement: true
+    visibilityPercentage: 100
 - tapOn:
     id: "tenant-lease-sign"
 
@@ -511,8 +510,7 @@ appId: com.lalarente.app
       id: "tenant-lease-sign"
     direction: DOWN
     timeout: 20000
-    visibilityPercentage: 60
-    centerElement: true
+    visibilityPercentage: 100
 - tapOn:
     id: "tenant-lease-sign"
 - extendedWaitUntil:
@@ -726,6 +724,20 @@ appId: com.lalarente.app
     id: "owner-lease-view-document"
 - waitForAnimationToEnd:
     timeout: 5000
+# The PDF opens in Chrome. A fresh emulator's Chrome shows its welcome screen
+# first, which blocked the rest of this flow (3 Dec).
+- runFlow:
+    when:
+      visible: "Use without an account"
+    commands:
+      - tapOn: "Use without an account"
+      - waitForAnimationToEnd:
+          timeout: 3000
+      - runFlow:
+          when:
+            visible: "No thanks"
+          commands:
+            - tapOn: "No thanks"
 - takeScreenshot: lc05-owner-lease-document
 - waitForAnimationToEnd:
     timeout: 1500

@@ -28,5 +28,12 @@ appId: com.lalarente.app
 - tapOn: "Search address"
 # fields filled from Google
 - assertVisible: "24 Fricker Road"
-- assertVisible: ".*Gauteng.*"
+# Province sits below the fold on the emulator. Exact "Gauteng": ".*Gauteng.*"
+# also matched the empty field's hint "e.g., Gauteng".
+- scrollUntilVisible:
+    element:
+      text: "Gauteng"
+    direction: DOWN
+    timeout: 15000
+    visibilityPercentage: 100
 - takeScreenshot: ct7-027-filled
