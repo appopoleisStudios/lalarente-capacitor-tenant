@@ -1,0 +1,32 @@
+# CT7-067: after a vendor signs out, the tenant who signs in sees their own
+# loaded dashboard with their own name (the home is not checked: it depends
+# on the fixture's state), never "Welcome back,
+# Tenant" or the dashboard error — 6 times. Run by scripts/run-android-guards.sh.
+appId: com.lalarente.app
+---
+- launchApp
+- runFlow: ../subflows/sign-out.yaml
+- repeat:
+    times: 6
+    commands:
+      - runFlow: ../subflows/login-vendor.yaml
+      - runFlow: ../subflows/sign-out-vendor.yaml
+      - runFlow: ../subflows/login-tenant.yaml
+      - extendedWaitUntil:
+          visible:
+            id: tab-profile
+          timeout: 30000
+      # the loaded header (not the loading placeholder) with the tenant's own
+      # name; TENANT_NAME comes from the database (run-android-guards.sh)
+      - extendedWaitUntil:
+          visible:
+            id: tenant-dashboard-header
+          timeout: 20000
+      - assertVisible: "Welcome back,"
+      - assertVisible: "${TENANT_NAME}"
+      # the name line falls back to "Tenant" when the profile didn't load
+      - assertNotVisible: "Tenant"
+      - assertNotVisible:
+          id: "tenant-dashboard-error"
+      - takeScreenshot: ct067-tenant-dashboard
+      - runFlow: ../subflows/sign-out-tenant.yaml

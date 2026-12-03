@@ -1,0 +1,129 @@
+LaLarente App - Build Information
+==================================
+
+Build Date: 2026-12-02
+Build Type: Client Testing (Alpha)
+
+Version Information:
+  Version:      1.0.0
+  Build Number: 16
+  Revision:     0
+  Full Version: 1.0.0-build.16-rev.0
+
+Android Information:
+  Version Code: 16
+  Version Name: 1.0.0
+  Package:      com.lalarente.app
+  SHA-256:      daf15bd05599a9aaa39861617374c68035962e07e1e0e200cf02150f9a5d4e04
+  Source:       main @ a5aef532 (merge of #289; #287, #288, #289 merged).
+                Built from a clean main checkout. Later main commits up to
+                429f2bac (#290, #291, #292) and this PR change only tests,
+                test scripts and this record — no app code differs from the
+                APK's source.
+
+Build Configuration:
+  Platform:     Android
+  Build Type:   APK (Release)
+  Build Method: Local Gradle (assembleRelease)
+  Minify:       Enabled
+  Hermes:       Enabled
+
+Release gate (CLAUDE.md) — checks run on this build
+---------------------------------------------------
+  ✓ CI green on every PR (Lint, Tests, TypeScript)
+  ✓ Senior Auditor (Codex gpt-6-astra) and GitHub review on every PR;
+    findings fixed and re-reviewed before merge
+  ✓ Every fix ships with a regression test (see "New since build 15")
+  ✓ Lifecycle chain 01 → 08 on emulator-5554 with this APK, from a clean
+    fixture (reset-lifecycle-fixture --apply): 15/15 passed, every step on
+    its first attempt, 2026-12-04 (.maestro/lifecycle-20261204-002936),
+    including the database-rule checks (all refused as they must be):
+      CT7-030 second open viewing for the same home → refused (23505)
+      CT7-032 application before the viewing has happened → refused (P0001)
+      CT7-019 approve with the holding deposit unpaid → refused (P0001)
+    Earlier runs that night failed on test problems, fixed below, and once
+    on a stalled sign-out reply (CT7-078, known items).
+  ✓ Android guards on emulator-5554 (scripts/run-android-guards.sh):
+    tenant-tabbar-guard, vendor-tabbar-guard, android-lease-sign-guard
+    (normal and 10× slowed animation), android-keyboard-forms-guard,
+    android-sheets-owner/tenant/vendor, gate-smoke (owner, tenant, vendor
+    dashboards; sign-out → sign-in), ct7-067-role-switch (6×) — 10/10
+    passed 2026-12-03 (.maestro/android-guards-20261203-204632);
+    ct7-027-add-property-address-search passed after its test fix
+    (.maestro/android-guards-20261203-223911)
+
+  Real phone (Samsung, USB, R9ZT40AB1XR), build 16 installed:
+  ✓ Signing (CT7-077): the pad shows the strokes and the signature saves
+    ✓ Google address search fills the address (the province check on the
+      phone used the old, weak test; province verified on the emulator)
+    ✓ Pop-up sheets and tab bars (owner, tenant, vendor)
+    ✓ Lifecycle 01 → 04 (search, viewing, application, holding deposit)
+    ~ Lifecycle 05 → 07 on the phone: the lease went active with its PDF,
+      but test steps failed on the phone's screen size (scrolling past
+      buttons) and the real camera — test limits, not app errors; these
+      steps pass on the emulator
+
+  Test fixes found by this gate (tests only, no app change):
+    - lifecycle-05: the tenant Sign button is the last thing on the page, so
+      "scroll it to the centre" could never succeed (emulator, 3 Dec)
+    - ct7-027: Province must read exactly "Gauteng" — ".*Gauteng.*" also
+      matched the empty field's hint "e.g., Gauteng"; scrolls to the field
+    - sign-out-tenant: scrolls in steps (scrollUntilVisible missed Sign Out
+      on the real Samsung) (#292)
+    - lifecycle-03a: expects the CT7-076 "application in progress" alert
+      (#291); waits for "Application Submitted" before opening it
+    - ct7-027: closes the keyboard by tapping a label, not Back (#290)
+    - new gate flows: gate-smoke (owner, tenant, vendor dashboards; sign-out
+      → sign-in) and ct7-067-role-switch (6×) now run with the guards
+
+New since build 15
+------------------
+  ✓ CT7-077 "Signing Failed — Invalid base64 signature data" and a signing
+    pad that showed no strokes. The pad (a web page inside the app) sized
+    its drawing area once, when it opened; if the pop-up was still opening
+    at that moment the area was 0 px, nothing showed and the signature came
+    back empty. The pad now re-sizes before the first stroke and before
+    reading the signature; if strokes were lost it asks "Please sign again"
+    instead of failing; an empty signature is never uploaded; failures are
+    reported to Sentry with the pad's sizes (#289). Tests: the installed
+    library's own page script runs with the fix (0 px pad gets a real size
+    at first touch; lost strokes → "sign again", never an empty image);
+    empty/invalid images are refused before upload; the guard signs at
+    normal and 10× slowed animation.
+  ✓ CT7-075 "Sign Lease Now" opened the tenant's earlier lease with no Sign
+    button. My Lease now reloads every time it is shown, so it always shows
+    the lease the tenant was sent to (#287).
+  ✓ CT7-076 "Apply" was offered on a property with a lease already offered,
+    then a raw database error. Any open application now blocks Apply with
+    "Lease Offered" / "Application Pending", an explanation and "View
+    Applications"; a database refusal shows a plain message (#288).
+
+Client release notes — since build 15
+=====================================
+(Build 16 installs over build 15. The test data is reset to a fresh start:
+logins and the 4 properties are kept; viewings, applications, leases,
+inspections, maintenance and notifications are cleared.)
+
+Tenant
+  - Signing a lease works on phones where the signing pad used to stay
+    blank or fail with "Invalid base64 signature data". If the pad ever
+    can't read a signature, it says "Please sign again".
+  - "Sign Lease Now" opens the lease that is waiting for you.
+  - You can't start an application on a home where you already have one in
+    progress; the screen says why and links to your applications.
+
+Owner
+  - Signing a lease uses the same fixed signing pad.
+
+Known open items (not in this build)
+------------------------------------
+  - CT7-069: Android's PDF printing can fail on the first print after the
+    app starts; the app warms the printer up and retries — a workaround.
+  - CT7-078: if the server's reply to Logout stalls (bad signal), the app
+    says "Could not sign out — try again"; tapping Logout again should
+    sign out (from the code; not yet tried on a device). Seen
+    once in the build 16 gate. Fix planned for the next build.
+  - CT7-076 follow-up: My Lease shows only the newest lease awaiting
+    signature.
+  - Board items CT7-034..042 are still open.
+  - Client and automated tests share test accounts (CT7-039).

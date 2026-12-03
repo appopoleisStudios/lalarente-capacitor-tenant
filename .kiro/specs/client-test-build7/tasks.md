@@ -1930,6 +1930,25 @@ Found while testing on the Android emulator with a real on-screen keyboard.
         with the keyboard up; lifecycle-06 posts a comment with one tap
         (both LC-comments posted; owner inspection steps green).
 
+## CT7-078 🟡 "Could not sign out" when the server's reply stalls (owner, tenant) — open
+
+- **Found:** release gate, build 16, emulator, 2026-12-03 22:31 (lifecycle-05,
+  owner sign-out). The server logged the logout at 22:30:39; the reply never
+  reached the app, which gave up after 30 s ("Request timed out") and showed
+  "Could not sign out — Check your internet connection and try again". One
+  stall in the whole gate; the alert has existed since build 11.
+- **Cause:** `AuthContext.signOut` calls `supabase.auth.signOut({ scope:
+'local' })`. auth-js 2.107 keeps the local session when the server call
+  fails with anything but 401/403/404, so a network failure leaves the user
+  signed in. Tapping Logout again should work (read from the auth-js code,
+  not yet tried on a device): the server now answers 401/404 and auth-js
+  clears the session.
+- **Fix (next build):** if the server call fails for a network/timeout
+  reason, still end the session on this phone; unit test with a timed-out
+  logout → session cleared, user sent to sign-in.
+- [ ] Fix + regression test
+- [ ] Gate on the next build
+
 ## CT7-077 🔴 "Signing Failed — Invalid base64 signature data" (tenant, owner, inspections) — fixed
 
 - **Reported:** client, 2026-12-01 — tenant signing a lease on an Android
@@ -1970,9 +1989,14 @@ Found while testing on the Android emulator with a real on-screen keyboard.
   - [x] Jest `signaturePadPage.test.ts` runs the page script on a fake 0 px
         canvas: sized at the first touch, on resize and before reading; a
         correctly sized pad is left alone; sizes reported when still 0.
-  - [ ] On the release APK: a test build that starts the pad at 0 px shows
+  - [x] On the release APK: a test build that starts the pad at 0 px shows
         the strokes and signs (device proof of the page script); lifecycle 05 + 06 and android-lease-sign-guard green. Not while the client is
         testing on the shared fixture accounts (CT7-039).
+        Done: a test build from the final #289 code with the pad forced to
+        load at 0 px — tenant and owner signed, strokes visible (emulator,
+        2 Dec). Build 16 (release APK): lifecycle 05 + 06 and
+        android-lease-sign-guard (normal and 10× slowed) green on the
+        emulator, 3–4 Dec; signing with visible strokes on a real Samsung.
   - [ ] Navin signs on his phone with the fixed build.
   - Also added (general coverage, did not reproduce this bug):
     `slow:android-lease-sign-guard` signs with animations 10× slower.
