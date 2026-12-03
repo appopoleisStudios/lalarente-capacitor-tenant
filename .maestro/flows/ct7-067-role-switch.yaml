@@ -1,5 +1,6 @@
 # CT7-067: after a vendor signs out, the tenant who signs in sees their own
-# dashboard ("Welcome back, <name>" and their home), never "Welcome back,
+# loaded dashboard with their own name (the home is not checked: it depends
+# on the fixture's state), never "Welcome back,
 # Tenant" or the dashboard error — 6 times. Run by scripts/run-android-guards.sh.
 appId: com.lalarente.app
 ---
