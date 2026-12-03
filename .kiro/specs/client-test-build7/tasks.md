@@ -1989,13 +1989,14 @@ Found while testing on the Android emulator with a real on-screen keyboard.
   - [x] Jest `signaturePadPage.test.ts` runs the page script on a fake 0 px
         canvas: sized at the first touch, on resize and before reading; a
         correctly sized pad is left alone; sizes reported when still 0.
-  - [ ] On the release APK: a test build that starts the pad at 0 px shows
+  - [x] On the release APK: a test build that starts the pad at 0 px shows
         the strokes and signs (device proof of the page script); lifecycle 05 + 06 and android-lease-sign-guard green. Not while the client is
         testing on the shared fixture accounts (CT7-039).
-        Partly done on build 16 (release APK): lifecycle 05 + 06 and
+        Done: a test build from the final #289 code with the pad forced to
+        load at 0 px — tenant and owner signed, strokes visible (emulator,
+        2 Dec). Build 16 (release APK): lifecycle 05 + 06 and
         android-lease-sign-guard (normal and 10× slowed) green on the
         emulator, 3–4 Dec; signing with visible strokes on a real Samsung.
-        Still missing: a build that forces the pad to load at 0 px.
   - [ ] Navin signs on his phone with the fixed build.
   - Also added (general coverage, did not reproduce this bug):
     `slow:android-lease-sign-guard` signs with animations 10× slower.
