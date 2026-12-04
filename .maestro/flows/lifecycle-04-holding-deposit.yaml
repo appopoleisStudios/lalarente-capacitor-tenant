@@ -447,13 +447,17 @@ appId: com.lalarente.app
     timeout: 20000
 - waitForAnimationToEnd:
     timeout: 1500
-# The Approved section is at the top. No scroll to the title: with an older
-# application on the same home further down, the scroll centred that one and
-# pushed this one off screen (fresh start, 4 Dec).
-- extendedWaitUntil:
-    visible: "(?i).*approved.*"
+# The approved card itself must hold this home (each card carries its status
+# in its test id, CT7-081): "Approved" somewhere plus the title somewhere
+# would also pass on another application (GitHub review #295).
+- scrollUntilVisible:
+    element:
+      id: "tenant-application-card-approved"
+      containsDescendants:
+        - text: ".*${LC_PROPERTY_TITLE}.*"
+    direction: DOWN
     timeout: 20000
-- assertVisible: ".*${LC_PROPERTY_TITLE}.*"
+    visibilityPercentage: 60
 - openLink: lalarenteapp://(tenant)/search
 - extendedWaitUntil:
     visible:
