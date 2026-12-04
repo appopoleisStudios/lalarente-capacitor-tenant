@@ -150,7 +150,8 @@ appId: com.lalarente.app
       visible: "Collections"
     commands:
       - tapOn:
-          point: "90%,15%"
+          text: "(Add|Done)"
+          optional: true
       - waitForAnimationToEnd:
           timeout: 2000
       - runFlow:
@@ -158,7 +159,8 @@ appId: com.lalarente.app
             visible: "Collections"
           commands:
             - tapOn:
-                point: "50%,28%"
+                text: "Photo taken on.*2030.*"
+                index: 0
             - waitForAnimationToEnd:
                 timeout: 2000
             - tapOn:
@@ -273,7 +275,8 @@ appId: com.lalarente.app
       visible: "Collections"
     commands:
       - tapOn:
-          point: "90%,15%"
+          text: "(Add|Done)"
+          optional: true
       - waitForAnimationToEnd:
           timeout: 2000
       - runFlow:
@@ -281,7 +284,8 @@ appId: com.lalarente.app
             visible: "Collections"
           commands:
             - tapOn:
-                point: "50%,28%"
+                text: "Photo taken on.*2030.*"
+                index: 0
             - waitForAnimationToEnd:
                 timeout: 2000
             - tapOn:
@@ -336,7 +340,8 @@ appId: com.lalarente.app
       visible: "Collections"
     commands:
       - tapOn:
-          point: "90%,15%"
+          text: "(Add|Done)"
+          optional: true
       - waitForAnimationToEnd:
           timeout: 2000
       - runFlow:
@@ -344,7 +349,8 @@ appId: com.lalarente.app
             visible: "Collections"
           commands:
             - tapOn:
-                point: "50%,28%"
+                text: "Photo taken on.*2030.*"
+                index: 0
             - waitForAnimationToEnd:
                 timeout: 2000
             - tapOn:
@@ -719,7 +725,8 @@ appId: com.lalarente.app
       visible: "Collections"
     commands:
       - tapOn:
-          point: "90%,15%"
+          text: "(Add|Done)"
+          optional: true
       - waitForAnimationToEnd:
           timeout: 2000
       - runFlow:
@@ -727,7 +734,8 @@ appId: com.lalarente.app
             visible: "Collections"
           commands:
             - tapOn:
-                point: "50%,28%"
+                text: "Photo taken on.*2030.*"
+                index: 0
             - waitForAnimationToEnd:
                 timeout: 2000
             - tapOn:
@@ -850,7 +858,8 @@ appId: com.lalarente.app
       visible: "Collections"
     commands:
       - tapOn:
-          point: "90%,15%"
+          text: "(Add|Done)"
+          optional: true
       - waitForAnimationToEnd:
           timeout: 2000
       - runFlow:
@@ -858,7 +867,8 @@ appId: com.lalarente.app
             visible: "Collections"
           commands:
             - tapOn:
-                point: "50%,28%"
+                text: "Photo taken on.*2030.*"
+                index: 0
             - waitForAnimationToEnd:
                 timeout: 2000
             - tapOn:
@@ -929,7 +939,8 @@ appId: com.lalarente.app
       visible: "Collections"
     commands:
       - tapOn:
-          point: "90%,15%"
+          text: "(Add|Done)"
+          optional: true
       - waitForAnimationToEnd:
           timeout: 2000
       - runFlow:
@@ -937,7 +948,8 @@ appId: com.lalarente.app
             visible: "Collections"
           commands:
             - tapOn:
-                point: "50%,28%"
+                text: "Photo taken on.*2030.*"
+                index: 0
             - waitForAnimationToEnd:
                 timeout: 2000
             - tapOn:
