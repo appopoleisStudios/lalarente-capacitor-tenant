@@ -1291,6 +1291,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
     color: '#002395',
+    flexShrink: 1, // CT7-080: keeps the icon on the button if the label wraps
   },
   // Modal
   modalOverlay: {

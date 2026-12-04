@@ -68,7 +68,12 @@ it('owner action labels can shrink beside their icons (no deposit yet)', async (
   await waitFor(() => expect(screen.getByText('Approve (deposit required)')).toBeTruthy(), {
     timeout: 5000,
   });
-  for (const label of ['Reject', 'Request Deposit', 'Approve (deposit required)']) {
+  for (const label of [
+    'Reject',
+    'Request Deposit',
+    'Approve (deposit required)',
+    'Request Holding Deposit',
+  ]) {
     const style = StyleSheet.flatten(screen.getByText(label).props.style as StyleProp<TextStyle>);
     expect(style.flexShrink).toBe(1);
   }
