@@ -49,10 +49,10 @@ mkdir -p "$OUT"
   fi
   echo "commit:   $(git rev-parse --short HEAD)"
 } | tee "$OUT/device.txt"
-# Photos: the flows pick only tiles dated 2030 ("Photo taken on … 2030 …"),
-# so they can only ever pick these test copies, never a real photo on the
-# device (a real phone holds the owner's own pictures). Three copies, for the
-# multi-photo flow. Documents: e2e-photo.jpg (ID) and e2e-income.pdf are found
+# Photos: on Android the flows pick only tiles dated 2030 ("Photo taken on …
+# 2030 …"), so on a real phone they pick these test copies and not the owner's
+# own pictures (unless a real photo were also dated 2030). Three copies, for
+# the multi-photo flow. iOS branches are unchanged (simulator library). Documents: e2e-photo.jpg (ID) and e2e-income.pdf are found
 # by name in the file picker, which needs them indexed. Any failure stops the
 # run before a photo step could pick something else.
 if [[ "$PLATFORM" == android ]]; then

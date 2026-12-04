@@ -571,13 +571,11 @@ appId: com.lalarente.app
       platform: iOS
     commands:
       - tapOn:
-          text: "Photo taken on.*2030.*"
-          index: 0
+          point: "50%,28%"
       - waitForAnimationToEnd:
           timeout: 1500
       - tapOn:
-          text: "Done"
-          optional: true
+          point: "90%,15%"
 - waitForAnimationToEnd:
     timeout: 3000
 # single-select pickers with editing show a crop screen instead
@@ -595,8 +593,7 @@ appId: com.lalarente.app
       visible: "Collections"
     commands:
       - tapOn:
-          text: "Done"
-          optional: true
+          point: "90%,15%"
       - waitForAnimationToEnd:
           timeout: 2000
       - runFlow:
@@ -604,8 +601,7 @@ appId: com.lalarente.app
             visible: "Collections"
           commands:
             - tapOn:
-                text: "Photo taken on.*2030.*"
-                index: 0
+                point: "50%,28%"
             - waitForAnimationToEnd:
                 timeout: 2000
             - tapOn:
