@@ -1953,6 +1953,23 @@ Found while testing on the Android emulator with a real on-screen keyboard.
       fail without the fix)
 - [ ] Gate on build 17
 
+## CT7-081 🟠 Application vanishes from the tenant's My Applications once a lease is offered (tenant, owner) — fixed (build 18)
+
+- **Found:** 2026-12-04, gate runs on the Samsung and the emulator: "My
+  Applications — 2 total" showed one card; the application with the lease
+  offered was missing.
+- **Cause:** the screen groups applications into Approved (`approved`), Active
+  (`submitted`, `under_review`, `shortlisted`, `backup`) and Past (`rejected`,
+  `withdrawn`, `draft`). The database also has `lease_offered` and
+  `lease_signed`; those matched no section and were not drawn. The owner's
+  list showed them grey with a "?" icon.
+- **Fix:** lease stages go to Approved with their own labels ("Lease Offered",
+  "Lease Signed"); a lease offered shows "View My Lease"; any status not
+  approved or past counts as active, so none can vanish. Owner list: lease
+  stages green with their own icons. Each card has a status test id.
+- [x] Fix + regression tests (`TenantApplicationStatusSections.test.tsx`,
+      `OwnerApplicationsLeaseStatus.test.tsx`; fail without the fix)
+- [ ] Gate on build 18
 ## CT7-080 🟢 Owner "Request Deposit" / "Approve" icons pushed off the button (owner) — fixed (build 18)
 
 - **Found:** hand check of build 17 on the Samsung at its own display density

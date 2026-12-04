@@ -121,6 +121,8 @@ export default function OwnerApplicationsScreen() {
       case 'under_review':
         return '#FFA500';
       case 'approved':
+      case 'lease_offered': // CT7-081: lease stages were grey with a "?" icon
+      case 'lease_signed':
         return '#4CAF50';
       case 'rejected':
         return '#F44336';
@@ -140,6 +142,10 @@ export default function OwnerApplicationsScreen() {
         return 'time-outline';
       case 'approved':
         return 'checkmark-circle';
+      case 'lease_offered':
+        return 'document-text';
+      case 'lease_signed':
+        return 'checkmark-done-circle';
       case 'rejected':
         return 'close-circle';
       case 'withdrawn':
