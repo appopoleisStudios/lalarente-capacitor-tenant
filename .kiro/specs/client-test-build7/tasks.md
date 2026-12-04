@@ -1970,6 +1970,7 @@ Found while testing on the Android emulator with a real on-screen keyboard.
 - [x] Fix + regression tests (`TenantApplicationStatusSections.test.tsx`,
       `OwnerApplicationsLeaseStatus.test.tsx`; fail without the fix)
 - [ ] Gate on build 18
+
 ## CT7-080 🟢 Owner "Request Deposit" / "Approve" icons pushed off the button (owner) — fixed (build 18)
 
 - **Found:** hand check of build 17 on the Samsung at its own display density
