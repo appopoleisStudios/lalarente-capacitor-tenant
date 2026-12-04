@@ -75,9 +75,24 @@ const STATUS_CONFIG: Record<
   shortlisted: { label: 'Shortlisted', color: colors.rsa.green, bg: '#E6F7F0', icon: 'star' },
   backup: { label: 'Backup', color: '#7C3AED', bg: '#EDE9FE', icon: 'bookmark' },
   approved: { label: 'Approved', color: colors.rsa.green, bg: '#E6F7F0', icon: 'checkmark-circle' },
+  lease_offered: {
+    label: 'Lease Offered',
+    color: colors.rsa.green,
+    bg: colors.success[50],
+    icon: 'document-text',
+  },
+  lease_signed: {
+    label: 'Lease Signed',
+    color: colors.rsa.green,
+    bg: colors.success[50],
+    icon: 'checkmark-done-circle',
+  },
   rejected: { label: 'Not Selected', color: '#6B7280', bg: '#F3F4F6', icon: 'close-circle' },
   withdrawn: { label: 'Withdrawn', color: '#9CA3AF', bg: '#F9FAFB', icon: 'remove-circle' },
 };
+
+const APPROVED_STATUSES = ['approved', 'lease_offered', 'lease_signed'];
+const PAST_STATUSES = ['rejected', 'withdrawn', 'draft'];
 
 const CREDIT_CONFIG: Record<string, { label: string; color: string }> = {
   pending: { label: 'Pending', color: '#D97706' },
@@ -195,11 +210,14 @@ export default function TenantApplicationStatusScreen() {
     );
   }
 
-  const active = applications.filter((a) =>
-    ['submitted', 'under_review', 'shortlisted', 'backup'].includes(a.status)
+  // CT7-081: once a lease was offered or signed the application matched no
+  // section and vanished ("2 total", one card). Every status now lands in a
+  // section; anything not approved or past counts as active.
+  const approved = applications.filter((a) => APPROVED_STATUSES.includes(a.status));
+  const past = applications.filter((a) => PAST_STATUSES.includes(a.status));
+  const active = applications.filter(
+    (a) => !APPROVED_STATUSES.includes(a.status) && !PAST_STATUSES.includes(a.status)
   );
-  const approved = applications.filter((a) => a.status === 'approved');
-  const past = applications.filter((a) => ['rejected', 'withdrawn', 'draft'].includes(a.status));
 
   const renderSection = (title: string, items: ApplicationRecord[]) => {
     if (items.length === 0) return null;
@@ -286,7 +304,7 @@ function ApplicationCard({
   const affordability = app.affordability_ratio;
 
   return (
-    <View style={styles.appCard}>
+    <View style={styles.appCard} testID={`tenant-application-card-${app.status}`}>
       {/* Status Bar */}
       <View style={[styles.statusBar, { backgroundColor: config.bg }]}>
         <View style={styles.statusLeft}>
@@ -392,6 +410,17 @@ function ApplicationCard({
             <Text style={styles.approvedText}>
               Congratulations! Your application has been approved. Your landlord will contact you to
               proceed with the lease.
+            </Text>
+          </View>
+        )}
+
+        {/* Lease offered: the tenant's next step is to sign */}
+        {app.status === 'lease_offered' && (
+          <View style={styles.approvedBanner}>
+            <Ionicons name="document-text" size={16} color={colors.rsa.green} />
+            <Text style={styles.approvedText}>
+              Your landlord has sent you a lease to sign. Open it from Sign Lease Now on your home
+              screen.
             </Text>
           </View>
         )}
