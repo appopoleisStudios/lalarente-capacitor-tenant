@@ -403,6 +403,20 @@ appId: com.lalarente.app
 - tapOn:
     text: ".*inspection.*LC-${LC_TOKEN}.*"
     index: 0
+# A tap the app takes as a long press opens "Archive request?" (seen on the
+# emulator, build 18 gate, 5 Dec): cancel it and tap again.
+- waitForAnimationToEnd:
+    timeout: 1500
+- runFlow:
+    when:
+      visible: "Archive request\\?"
+    commands:
+      - tapOn: "(?i)cancel"
+      - waitForAnimationToEnd:
+          timeout: 1500
+      - tapOn:
+          text: ".*inspection.*LC-${LC_TOKEN}.*"
+          index: 0
 - extendedWaitUntil:
     visible:
       id: "owner-maintenance-detail-back"
@@ -440,6 +454,20 @@ appId: com.lalarente.app
 - tapOn:
     text: ".*inspection.*LC-${LC_TOKEN}.*"
     index: 0
+# A tap the app takes as a long press opens "Archive request?" (seen on the
+# emulator, build 18 gate, 5 Dec): cancel it and tap again.
+- waitForAnimationToEnd:
+    timeout: 1500
+- runFlow:
+    when:
+      visible: "Archive request\\?"
+    commands:
+      - tapOn: "(?i)cancel"
+      - waitForAnimationToEnd:
+          timeout: 1500
+      - tapOn:
+          text: ".*inspection.*LC-${LC_TOKEN}.*"
+          index: 0
 - extendedWaitUntil:
     visible:
       id: "owner-maintenance-detail-back"
@@ -1021,6 +1049,20 @@ appId: com.lalarente.app
 - tapOn:
     text: ".*inspection.*LC-${LC_TOKEN}.*"
     index: 0
+# A tap the app takes as a long press opens "Archive request?" (seen on the
+# emulator, build 18 gate, 5 Dec): cancel it and tap again.
+- waitForAnimationToEnd:
+    timeout: 1500
+- runFlow:
+    when:
+      visible: "Archive request\\?"
+    commands:
+      - tapOn: "(?i)cancel"
+      - waitForAnimationToEnd:
+          timeout: 1500
+      - tapOn:
+          text: ".*inspection.*LC-${LC_TOKEN}.*"
+          index: 0
 - extendedWaitUntil:
     visible:
       id: "owner-maintenance-detail-back"
