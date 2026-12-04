@@ -261,6 +261,18 @@ appId: com.lalarente.app
           optional: true
 - waitForAnimationToEnd:
     timeout: 2500
+# the item photo picker allows editing: Samsung's picker opens the cropper
+# after the pick (pick-photo-android handles it only for Google's picker)
+- runFlow:
+    when:
+      visible: "CROP"
+    commands:
+      - tapOn: "CROP"
+      - extendedWaitUntil:
+          notVisible: "CROP"
+          timeout: 10000
+      - waitForAnimationToEnd:
+          timeout: 2000
 
 # ── camera buttons respond (simulator has no camera: expect a permission or unavailable alert) ───
 - tapOn:

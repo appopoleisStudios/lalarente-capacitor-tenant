@@ -1,7 +1,9 @@
-# Android system photo picker: pick the newest photo. No-op on iOS or when the
-# picker isn't showing (e.g. a permission alert instead). Single-select pickers
-# return on the tap (or open the cropper: CROP); multi-select shows Done. Needs a photo on the device:
-# scripts/run-lifecycle-e2e.sh pushes one.
+# Android system photo picker: pick a test photo (dated 2030 by
+# scripts/run-lifecycle-e2e.sh; never a real photo). No-op on iOS or when the
+# picker isn't showing (e.g. a permission alert instead). Two picker layouts:
+# Google's ("Photos / Albums", the emulator) and Samsung's ("Photos /
+# Collections", a half sheet). Single-select pickers return on the tap (or open
+# the cropper: CROP); multi-select shows Done.
 appId: com.lalarente.app
 ---
 - runFlow:
@@ -9,12 +11,12 @@ appId: com.lalarente.app
       platform: Android
     commands:
       - extendedWaitUntil:
-          visible: "Albums"
+          visible: "(Albums|Collections)"
           timeout: 10000
           optional: true
       - runFlow:
           when:
-            visible: "Albums"
+            visible: "(Albums|Collections)"
           commands:
             - tapOn:
                 text: "Photo taken on.*2030.*"
@@ -26,8 +28,17 @@ appId: com.lalarente.app
                   visible: "Deselect all"
                 commands:
                   - tapOn: "Done"
+            # still open (multi-select): confirm, but only while the picker
+            # shows — never tap an app button of the same name
+            - runFlow:
+                when:
+                  visible: "(Albums|Collections)"
+                commands:
+                  - tapOn:
+                      text: "(Add|Done|Choose)"
+                      optional: true
             - extendedWaitUntil:
-                notVisible: "Albums"
+                notVisible: "(Albums|Collections)"
                 timeout: 10000
             # pickers with allowsEditing open the image cropper next
             - waitForAnimationToEnd:
