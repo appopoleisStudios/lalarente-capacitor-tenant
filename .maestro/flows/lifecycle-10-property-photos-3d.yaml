@@ -61,11 +61,13 @@ appId: com.lalarente.app
 - waitForAnimationToEnd:
     timeout: 2500
 - tapOn:
-    point: "50%,28%"
+    text: "Photo taken on.*"
+    index: 0
 - waitForAnimationToEnd:
     timeout: 1000
 - tapOn:
-    point: "90%,15%"
+    text: "Done"
+    optional: true
 - waitForAnimationToEnd:
     timeout: 3000
 - extendedWaitUntil:
@@ -84,11 +86,13 @@ appId: com.lalarente.app
 - waitForAnimationToEnd:
     timeout: 2500
 - tapOn:
-    point: "50%,28%"
+    text: "Photo taken on.*"
+    index: 0
 - waitForAnimationToEnd:
     timeout: 1000
 - tapOn:
-    point: "90%,15%"
+    text: "Done"
+    optional: true
 - waitForAnimationToEnd:
     timeout: 3000
 - extendedWaitUntil:

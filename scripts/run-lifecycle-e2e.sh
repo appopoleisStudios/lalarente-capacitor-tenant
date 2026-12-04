@@ -56,6 +56,10 @@ mkdir -p "$OUT"
 if [[ "$PLATFORM" == android ]]; then
   adb -s "$DEVICE" push "$ROOT/.maestro/assets/e2e-photo.jpg" /sdcard/Pictures/e2e-photo.jpg >/dev/null
   adb -s "$DEVICE" push "$ROOT/.maestro/assets/e2e-income.pdf" /sdcard/Download/e2e-income.pdf >/dev/null
+  # The photo steps tap the picker's first (newest) tile. On a real phone the
+  # owner's own photos come first unless the test photo is newer: date it now
+  # (it has no EXIF date, so the picker orders it by file time).
+  adb -s "$DEVICE" shell touch /sdcard/Pictures/e2e-photo.jpg
   for f in Pictures/e2e-photo.jpg Download/e2e-income.pdf; do
     adb -s "$DEVICE" shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE \
       -d "file:///sdcard/$f" >/dev/null

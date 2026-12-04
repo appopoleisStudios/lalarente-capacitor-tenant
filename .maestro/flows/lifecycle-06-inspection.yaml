@@ -244,7 +244,8 @@ appId: com.lalarente.app
       visible: "Collections"
     commands:
       - tapOn:
-          point: "50%,28%"
+          text: "Photo taken on.*"
+          index: 0
       - waitForAnimationToEnd:
           timeout: 2000
       # multi-select picker stays open after a tile tap: confirm with ✓
@@ -253,7 +254,8 @@ appId: com.lalarente.app
             visible: "Collections"
           commands:
             - tapOn:
-                point: "90%,15%"
+                text: "Done"
+                optional: true
       - tapOn:
           text: "(Add|Done|Choose)"
           optional: true
@@ -398,7 +400,8 @@ appId: com.lalarente.app
             visible: "Collections"
           commands:
             - tapOn:
-                point: "50%,28%"
+                text: "Photo taken on.*"
+                index: 0
             - waitForAnimationToEnd:
                 timeout: 2000
             # multi-select picker stays open after a tile tap: confirm with ✓
@@ -407,7 +410,8 @@ appId: com.lalarente.app
                   visible: "Collections"
                 commands:
                   - tapOn:
-                      point: "90%,15%"
+                      text: "Done"
+                      optional: true
             - tapOn:
                 text: "(Add|Done|Choose)"
                 optional: true
