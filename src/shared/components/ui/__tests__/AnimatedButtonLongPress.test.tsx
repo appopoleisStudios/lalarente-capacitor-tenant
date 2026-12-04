@@ -59,3 +59,13 @@ it('a plain button keeps the React Native default', () => {
     )
   ).toBeUndefined();
 });
+
+it('a delay is ignored on a button without a long-press action', () => {
+  expect(
+    delayOf(
+      <AnimatedButton onPress={jest.fn()} delayLongPress={1200}>
+        <Text>Button</Text>
+      </AnimatedButton>
+    )
+  ).toBeUndefined();
+});
