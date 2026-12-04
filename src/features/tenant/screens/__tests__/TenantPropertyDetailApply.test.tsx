@@ -5,7 +5,7 @@
  * rule) must block Apply on the property screen and explain why.
  */
 import React from 'react';
-import { Alert } from 'react-native';
+import { Alert, StyleSheet, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import TenantPropertyDetailScreen from '../TenantPropertyDetailScreen';
 import { supabase } from '@/src/lib/supabase';
@@ -83,7 +83,8 @@ beforeEach(() => {
 it('lease_offered: Apply shows "Lease Offered" and explains, with a way to My Applications — no form', async () => {
   withApplication('lease_offered');
   const screen = render(<TenantPropertyDetailScreen />);
-  await waitFor(() => expect(screen.getByText('Lease Offered')).toBeTruthy());
+  // the first render in a cold test run can take over the 1 s default (4 Dec)
+  await waitFor(() => expect(screen.getByText('Lease Offered')).toBeTruthy(), { timeout: 5000 });
 
   await act(async () => {
     fireEvent.press(screen.getByTestId('tenant-property-apply'));
@@ -109,3 +110,25 @@ it.each(['withdrawn', 'expired', 'cancelled'])(
     expect(screen.getByText('Apply Now')).toBeTruthy();
   }
 );
+
+// "Request Viewing" touched the button's right edge on a Samsung at its own
+// display density (4 Dec): the label could not shrink next to the icon and
+// the button had no side padding. Both labels must stay inside their border.
+it('Request Viewing / Apply labels can shrink and keep clear of the border', async () => {
+  withApplication(null);
+  const screen = render(<TenantPropertyDetailScreen />);
+  await waitFor(() => expect(screen.getByText('Request Viewing')).toBeTruthy());
+  const flat = (el: { props: { style: unknown } }) =>
+    StyleSheet.flatten(el.props.style as StyleProp<ViewStyle & TextStyle>);
+  for (const [id, label] of [
+    ['tenant-property-request-viewing', 'Request Viewing'],
+    ['tenant-property-apply', 'Apply Now'],
+  ]) {
+    const text = screen.getByText(label);
+    expect(text.props.numberOfLines).toBe(1);
+    expect(text.props.adjustsFontSizeToFit).toBe(true);
+    expect(flat(screen.getByTestId(id)).paddingHorizontal).toBeGreaterThan(0);
+  }
+  // beside the icon the label must be allowed to shrink, or it never fits
+  expect(flat(screen.getByText('Request Viewing')).flexShrink).toBe(1);
+});
