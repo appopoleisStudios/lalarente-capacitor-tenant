@@ -643,13 +643,14 @@ appId: com.lalarente.app
     centerElement: true
 - waitForAnimationToEnd:
     timeout: 1500
+# The room note is the last thing on the room's page: it can't be scrolled to
+# the centre, so no centring (failed on the emulator, build 18 gate, 4 Dec).
 - scrollUntilVisible:
     element:
       text: ".*LC-room-note ${LC_TOKEN}.*"
     direction: DOWN
     timeout: 20000
     visibilityPercentage: 60
-    centerElement: true
 
 # ── LC-6-14 read-only: no owner controls, tapping a condition changes nothing ───
 - assertNotVisible:
