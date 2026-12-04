@@ -1212,6 +1212,10 @@ const styles = StyleSheet.create({
     color: '#FFF',
     fontSize: 16,
     fontWeight: '600',
+    // CT7-080: a label that wraps ("Approve (deposit required)") must shrink
+    // beside its icon; without it the centred row overflowed and pushed the
+    // icon off the button's left edge (Samsung, its own density, 4 Dec)
+    flexShrink: 1,
   },
   // Holding deposit section
   depositCard: {
