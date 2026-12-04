@@ -1,7 +1,7 @@
 # Android system photo picker: pick a test photo (dated 2030 by
-# scripts/run-lifecycle-e2e.sh; never a real photo). No-op on iOS or when the
-# picker isn't showing (e.g. a permission alert instead). Two picker layouts:
-# Google's ("Photos / Albums", the emulator) and Samsung's ("Photos /
+# scripts/run-lifecycle-e2e.sh; never an ordinary photo). No-op on iOS or when
+# the picker isn't showing (e.g. a permission alert instead). Two picker
+# layouts: Google's ("Photos / Albums", the emulator) and Samsung's ("Photos /
 # Collections", a half sheet). Single-select pickers return on the tap (or open
 # the cropper: CROP); multi-select shows Done.
 appId: com.lalarente.app
@@ -14,20 +14,22 @@ appId: com.lalarente.app
           visible: "(Albums|Collections)"
           timeout: 10000
           optional: true
-      - runFlow:
-          when:
+      # a picker still presenting can ignore a tap: up to 3 tries, and never
+      # tap a tile again once one is selected (that would deselect it)
+      - repeat:
+          times: 3
+          while:
             visible: "(Albums|Collections)"
           commands:
-            - tapOn:
-                text: "Photo taken on.*2030.*"
-                index: 0
-            - waitForAnimationToEnd:
-                timeout: 1500
             - runFlow:
                 when:
-                  visible: "Deselect all"
+                  notVisible: "(Deselect all|\\d+ selected.*|.*photos or videos selected)"
                 commands:
-                  - tapOn: "Done"
+                  - tapOn:
+                      text: "Photo taken on.*2030.*"
+                      index: 0
+            - waitForAnimationToEnd:
+                timeout: 1500
             # still open (multi-select): confirm, but only while the picker
             # shows — never tap an app button of the same name
             - runFlow:
@@ -37,17 +39,19 @@ appId: com.lalarente.app
                   - tapOn:
                       text: "(Add|Done|Choose)"
                       optional: true
+                  - waitForAnimationToEnd:
+                      timeout: 1500
+      - extendedWaitUntil:
+          notVisible: "(Albums|Collections)"
+          timeout: 10000
+      # pickers with allowsEditing open the image cropper next
+      - waitForAnimationToEnd:
+          timeout: 2000
+      - runFlow:
+          when:
+            visible: "CROP"
+          commands:
+            - tapOn: "CROP"
             - extendedWaitUntil:
-                notVisible: "(Albums|Collections)"
+                notVisible: "CROP"
                 timeout: 10000
-            # pickers with allowsEditing open the image cropper next
-            - waitForAnimationToEnd:
-                timeout: 2000
-            - runFlow:
-                when:
-                  visible: "CROP"
-                commands:
-                  - tapOn: "CROP"
-                  - extendedWaitUntil:
-                      notVisible: "CROP"
-                      timeout: 10000

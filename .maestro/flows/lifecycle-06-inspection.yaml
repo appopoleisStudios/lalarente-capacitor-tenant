@@ -254,15 +254,11 @@ appId: com.lalarente.app
             visible: "Collections"
           commands:
             - tapOn:
-                text: "Done"
+                text: "(Add|Done|Choose)"
                 optional: true
-      - tapOn:
-          text: "(Add|Done|Choose)"
-          optional: true
 - waitForAnimationToEnd:
     timeout: 2500
-# the item photo picker allows editing: Samsung's picker opens the cropper
-# after the pick (pick-photo-android handles it only for Google's picker)
+# a fallback for a picker that appeared late (pick-photo-android crops too)
 - runFlow:
     when:
       visible: "CROP"
@@ -273,6 +269,14 @@ appId: com.lalarente.app
           timeout: 10000
       - waitForAnimationToEnd:
           timeout: 2000
+
+# the item photo must be attached (a skipped pick would otherwise pass)
+- scrollUntilVisible:
+    element:
+      id: "inspection-item-0-photo-remove"
+    direction: DOWN
+    timeout: 15000
+    visibilityPercentage: 60
 
 # ── camera buttons respond (simulator has no camera: expect a permission or unavailable alert) ───
 - tapOn:
@@ -422,11 +426,8 @@ appId: com.lalarente.app
                   visible: "Collections"
                 commands:
                   - tapOn:
-                      text: "Done"
+                      text: "(Add|Done|Choose)"
                       optional: true
-            - tapOn:
-                text: "(Add|Done|Choose)"
-                optional: true
       - waitForAnimationToEnd:
           timeout: 2500
       - scrollUntilVisible:
