@@ -396,6 +396,14 @@ appId: com.lalarente.app
 - takeScreenshot: lctenant-apply-step3
 - waitForAnimationToEnd:
     timeout: 1500
+# Each branch below runs only when its button is on screen: bring the ID
+# button (Upload or Replace) into view first, so a small screen can't skip it.
+- scrollUntilVisible:
+    element:
+      id: "tenant-apply-id-doc-(upload|replace)"
+    direction: UP
+    timeout: 20000
+    visibilityPercentage: 100
 - runFlow:
     when:
       visible:
@@ -468,6 +476,13 @@ appId: com.lalarente.app
           commands:
             - tapOn:
                 text: "Cancel"
+# same for the income button (Add New with files on record, else Upload)
+- scrollUntilVisible:
+    element:
+      id: "tenant-apply-income-doc-(add-new|upload)"
+    direction: DOWN
+    timeout: 20000
+    visibilityPercentage: 100
 - runFlow:
     when:
       visible:
