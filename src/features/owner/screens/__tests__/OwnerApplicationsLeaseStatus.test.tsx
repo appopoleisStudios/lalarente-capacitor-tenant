@@ -1,7 +1,7 @@
 /**
  * CT7-081 (owner side): applications at the lease stages showed a grey badge
- * with a "?" icon in the owner's Applications list. They are green, with
- * their own icons, like an approved application.
+ * with a "?" icon in the owner's Applications list. They are green like an
+ * approved application (icons are mocked out in Jest; checked on the device).
  */
 import React from 'react';
 import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
@@ -39,7 +39,7 @@ const app = (id: string, status: string) => ({
 it.each([
   ['lease_offered', 'lease offered'],
   ['lease_signed', 'lease signed'],
-])('%s shows a green badge with its own icon', async (status, label) => {
+])('%s shows the approved green badge', async (status, label) => {
   (supabase.auth.getUser as jest.Mock).mockResolvedValue({ data: { user: { id: 'owner-1' } } });
   (applicationsApi.getOwnerApplications as jest.Mock).mockResolvedValue([
     app('a1', status),

@@ -1964,7 +1964,7 @@ Found while testing on the Android emulator with a real on-screen keyboard.
   `lease_signed`; those matched no section and were not drawn. The owner's
   list showed them grey with a "?" icon.
 - **Fix:** lease stages go to Approved with their own labels ("Lease Offered",
-  "Lease Signed"); a lease offered shows "View My Lease"; any status not
+  "Lease Signed"; offered says to open it from Sign Lease Now); any status not
   approved or past counts as active, so none can vanish. Owner list: lease
   stages green with their own icons. Each card has a status test id.
 - [x] Fix + regression tests (`TenantApplicationStatusSections.test.tsx`,

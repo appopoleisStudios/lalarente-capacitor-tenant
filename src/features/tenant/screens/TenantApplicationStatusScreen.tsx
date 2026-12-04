@@ -421,15 +421,6 @@ function ApplicationCard({
             <Text style={styles.approvedText}>Your landlord has sent you a lease to sign.</Text>
           </View>
         )}
-        {app.status === 'lease_offered' && (
-          <TouchableOpacity
-            testID="tenant-applications-view-lease"
-            style={styles.viewLeaseButton}
-            onPress={() => router.push('/(tenant)/lease')}
-          >
-            <Text style={styles.viewLeaseButtonText}>View My Lease</Text>
-          </TouchableOpacity>
-        )}
 
         {/* Backup notice */}
         {app.status === 'backup' && (
@@ -666,18 +657,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
     marginTop: 4,
-  },
-  viewLeaseButton: {
-    marginTop: 12,
-    paddingVertical: 12,
-    borderRadius: 8,
-    alignItems: 'center',
-    backgroundColor: colors.rsa.green,
-  },
-  viewLeaseButtonText: {
-    color: '#FFF',
-    fontSize: 15,
-    fontWeight: '600',
   },
   withdrawButtonText: {
     fontSize: 13,

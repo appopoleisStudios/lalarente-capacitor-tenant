@@ -2,19 +2,18 @@
  * CT7-081 (found 4 Dec, Samsung + emulator): once the owner offered or signed
  * the lease, the application matched no section on My Applications and
  * vanished — the header said "2 total" and one card showed. Every status must
- * land in a section; a lease waiting to be signed links to My Lease.
+ * land in a section.
  */
 import React from 'react';
-import { fireEvent, render, waitFor, within } from '@testing-library/react-native';
+import { render, waitFor, within } from '@testing-library/react-native';
 import TenantApplicationStatusScreen from '../TenantApplicationStatusScreen';
 import { supabase } from '@/src/lib/supabase';
 
-const mockPush = jest.fn();
 jest.mock('expo-router', () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { useEffect } = require('react');
   return {
-    useRouter: () => ({ push: mockPush, back: jest.fn(), replace: jest.fn() }),
+    useRouter: () => ({ push: jest.fn(), back: jest.fn(), replace: jest.fn() }),
     useFocusEffect: (cb: () => void) => useEffect(cb, [cb]),
   };
 });
@@ -82,9 +81,28 @@ it('shows lease offered / lease signed applications instead of dropping them', a
   // in the Approved section, not withdrawable
   expect(screen.getByText('Approved')).toBeTruthy();
   expect(within(offered).queryByTestId('tenant-applications-withdraw')).toBeNull();
+});
 
-  fireEvent.press(within(offered).getByTestId('tenant-applications-view-lease'));
-  expect(mockPush).toHaveBeenCalledWith('/(tenant)/lease');
+// every status the database allows (rental_applications status check) is drawn exactly once
+const ALL_STATUSES = [
+  'draft',
+  'submitted',
+  'under_review',
+  'shortlisted',
+  'approved',
+  'rejected',
+  'withdrawn',
+  'backup',
+  'lease_offered',
+  'lease_signed',
+];
+it('draws every database status exactly once', async () => {
+  withApplications(ALL_STATUSES.map((st, i) => app(`a${i}`, st, `Home ${i}`)));
+  const screen = render(<TenantApplicationStatusScreen />);
+  await waitFor(() => expect(screen.getByText('Home 0')).toBeTruthy(), { timeout: 5000 });
+  for (const st of ALL_STATUSES) {
+    expect(screen.getAllByTestId(`tenant-application-card-${st}`)).toHaveLength(1);
+  }
 });
 
 it('an unknown status still shows (as active), never vanishes', async () => {
