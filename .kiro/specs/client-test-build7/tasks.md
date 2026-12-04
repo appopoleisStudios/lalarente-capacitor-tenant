@@ -1930,7 +1930,7 @@ Found while testing on the Android emulator with a real on-screen keyboard.
         with the keyboard up; lifecycle-06 posts a comment with one tap
         (both LC-comments posted; owner inspection steps green).
 
-## CT7-078 🟡 "Could not sign out" when the server's reply stalls (owner, tenant) — open
+## CT7-078 🟡 "Could not sign out" when the server's reply stalls (owner, tenant) — fixed (build 17)
 
 - **Found:** release gate, build 16, emulator, 2026-12-03 22:31 (lifecycle-05,
   owner sign-out). The server logged the logout at 22:30:39; the reply never
@@ -1943,11 +1943,29 @@ Found while testing on the Android emulator with a real on-screen keyboard.
   signed in. Tapping Logout again should work (read from the auth-js code,
   not yet tried on a device): the server now answers 401/404 and auth-js
   clears the session.
-- **Fix (next build):** if the server call fails for a network/timeout
-  reason, still end the session on this phone; unit test with a timed-out
-  logout → session cleared, user sent to sign-in.
-- [ ] Fix + regression test
-- [ ] Gate on the next build
+- **Fix:** when the server is not reached (no connection, a stalled reply,
+  a gateway error: anything but an `AuthApiError`), `signOut` ends the session
+  on this phone with the existing `clearLocalSession` (CT7-067, no network
+  call) and the user lands on sign-in. A refusal from the server itself is
+  still reported.
+- [x] Fix + regression test (`authSignOut.test.tsx`: a failed fetch and a 504
+      end the session; an `AuthApiError` is still reported; the two new tests
+      fail without the fix)
+- [ ] Gate on build 17
+
+## CT7-079 🟢 "Request Viewing" label touches its button's edge (tenant) — fixed (build 17)
+
+- **Found:** hand check of build 16 on a real Samsung at its own display
+  density (480), 2026-12-04. The automated phone runs set density 420 and
+  did not show it.
+- **Cause:** the button is a row (icon + label); the one-line label could not
+  shrink (no `flexShrink`), so `adjustsFontSizeToFit` never applied, and the
+  button had no side padding.
+- **Fix:** label `flexShrink: 1`; side padding on both property action
+  buttons.
+- [x] Fix + regression test (`TenantPropertyDetailApply.test.tsx`: both
+      labels one line, shrinkable, inside padding; fails without the fix)
+- [ ] Screenshot on the Samsung at its own density, build 17
 
 ## CT7-077 🔴 "Signing Failed — Invalid base64 signature data" (tenant, owner, inspections) — fixed
 

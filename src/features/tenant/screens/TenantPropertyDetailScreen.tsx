@@ -1177,17 +1177,23 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: RSA.green,
     gap: 8,
+    // the label must stay inside the border on large font / display sizes
+    // (it touched the edge on a Samsung at its own density, 4 Dec)
+    paddingHorizontal: 12,
   },
   viewingButtonText: {
     color: RSA.green,
     fontSize: 16,
     fontWeight: '600',
+    // lets adjustsFontSizeToFit shrink the text next to the icon
+    flexShrink: 1,
   },
   applyButton: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 14,
+    paddingHorizontal: 12,
     borderRadius: 8,
     backgroundColor: RSA.green,
   },

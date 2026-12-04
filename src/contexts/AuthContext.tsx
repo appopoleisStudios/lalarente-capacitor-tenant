@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { Session, User } from '@supabase/supabase-js';
+import { Session, User, isAuthApiError } from '@supabase/supabase-js';
 import Constants from 'expo-constants';
 import { Database } from '@/src/types/database.types';
 import { supabase, clearLocalSession } from '@/src/lib/supabase';
@@ -418,7 +418,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const { error } = await supabase.auth.signOut({ scope: 'local' });
 
       if (error) {
-        throw error;
+        // CT7-078: when the server can't be reached (no signal, a stalled
+        // reply, a gateway error) supabase-js returns the error and KEEPS the
+        // session, so Logout said "Could not sign out". Signing out of this
+        // device needs no server: end the session here. Only a refusal from
+        // the server itself (AuthApiError) is still reported.
+        if (isAuthApiError(error)) throw error;
+        console.warn('Sign out: server not reached, ending the session on this device', error);
+        await clearLocalSession();
       }
     } catch (error: any) {
       console.error('Sign out error:', error);
