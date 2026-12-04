@@ -447,14 +447,17 @@ appId: com.lalarente.app
     timeout: 20000
 - waitForAnimationToEnd:
     timeout: 1500
+# The approved card itself must hold this home (each card carries its status
+# in its test id, CT7-081): "Approved" somewhere plus the title somewhere
+# would also pass on another application (GitHub review #295).
 - scrollUntilVisible:
     element:
-      text: ".*${LC_PROPERTY_TITLE}.*"
+      id: "tenant-application-card-approved"
+      containsDescendants:
+        - text: ".*${LC_PROPERTY_TITLE}.*"
     direction: DOWN
     timeout: 20000
     visibilityPercentage: 60
-    centerElement: true
-- assertVisible: "(?i).*approved.*"
 - openLink: lalarenteapp://(tenant)/search
 - extendedWaitUntil:
     visible:

@@ -244,7 +244,8 @@ appId: com.lalarente.app
       visible: "Collections"
     commands:
       - tapOn:
-          point: "50%,28%"
+          text: "Photo taken on.*2030.*"
+          index: 0
       - waitForAnimationToEnd:
           timeout: 2000
       # multi-select picker stays open after a tile tap: confirm with ✓
@@ -253,7 +254,8 @@ appId: com.lalarente.app
             visible: "Collections"
           commands:
             - tapOn:
-                point: "90%,15%"
+                text: "Done"
+                optional: true
       - tapOn:
           text: "(Add|Done|Choose)"
           optional: true
@@ -308,21 +310,18 @@ appId: com.lalarente.app
     text: "Room Notes"
 
 # ── LC-6-10 Complete is blocked while rooms have no photos ────────────────
-# room tabs scroll sideways; bring tab 9 into view
+# Go to the last room with Next. The room tabs scroll sideways, but a swipe
+# at a fixed screen height missed the tab strip on a Samsung (4 Dec).
 - repeat:
-    times: 6
+    times: 12
     while:
-      notVisible:
-        id: "inspection-room-tab-9"
+      notVisible: 'Room (\d+) of \1'
     commands:
-      - swipe:
-          start: "85%,22%"
-          end: "15%,22%"
-          duration: 400
+      - tapOn:
+          id: "inspection-next"
       - waitForAnimationToEnd:
           timeout: 600
-- tapOn:
-    id: "inspection-room-tab-9"
+- assertVisible: 'Room (\d+) of \1'
 - waitForAnimationToEnd:
     timeout: 1500
 - scrollUntilVisible:
@@ -348,21 +347,17 @@ appId: com.lalarente.app
     timeout: 15000
 - tapOn:
     text: "OK"
-# room tabs scroll sideways; bring tab 0 into view
+# Back to the first room with Previous (see the note on Next above).
 - repeat:
-    times: 6
+    times: 12
     while:
-      notVisible:
-        id: "inspection-room-tab-0"
+      notVisible: 'Room 1 of \d+'
     commands:
-      - swipe:
-          start: "15%,22%"
-          end: "85%,22%"
-          duration: 400
+      - tapOn:
+          id: "inspection-previous"
       - waitForAnimationToEnd:
           timeout: 600
-- tapOn:
-    id: "inspection-room-tab-0"
+- assertVisible: 'Room 1 of \d+'
 - waitForAnimationToEnd:
     timeout: 2000
 - waitForAnimationToEnd:
@@ -405,7 +400,8 @@ appId: com.lalarente.app
             visible: "Collections"
           commands:
             - tapOn:
-                point: "50%,28%"
+                text: "Photo taken on.*2030.*"
+                index: 0
             - waitForAnimationToEnd:
                 timeout: 2000
             # multi-select picker stays open after a tile tap: confirm with ✓
@@ -414,7 +410,8 @@ appId: com.lalarente.app
                   visible: "Collections"
                 commands:
                   - tapOn:
-                      point: "90%,15%"
+                      text: "Done"
+                      optional: true
             - tapOn:
                 text: "(Add|Done|Choose)"
                 optional: true
@@ -537,21 +534,18 @@ appId: com.lalarente.app
     text: "OK"
 
 # ── LC-6-12 owner signs ───────────────────────────────────────────────────
-# room tabs scroll sideways; bring tab 9 into view
+# Go to the last room with Next. The room tabs scroll sideways, but a swipe
+# at a fixed screen height missed the tab strip on a Samsung (4 Dec).
 - repeat:
-    times: 6
+    times: 12
     while:
-      notVisible:
-        id: "inspection-room-tab-9"
+      notVisible: 'Room (\d+) of \1'
     commands:
-      - swipe:
-          start: "85%,22%"
-          end: "15%,22%"
-          duration: 400
+      - tapOn:
+          id: "inspection-next"
       - waitForAnimationToEnd:
           timeout: 600
-- tapOn:
-    id: "inspection-room-tab-9"
+- assertVisible: 'Room (\d+) of \1'
 - waitForAnimationToEnd:
     timeout: 1500
 - scrollUntilVisible:
@@ -649,13 +643,14 @@ appId: com.lalarente.app
     centerElement: true
 - waitForAnimationToEnd:
     timeout: 1500
+# The room note is the last thing on the room's page: it can't be scrolled to
+# the centre, so no centring (failed on the emulator, build 18 gate, 4 Dec).
 - scrollUntilVisible:
     element:
       text: ".*LC-room-note ${LC_TOKEN}.*"
     direction: DOWN
     timeout: 20000
     visibilityPercentage: 60
-    centerElement: true
 
 # ── LC-6-14 read-only: no owner controls, tapping a condition changes nothing ───
 - assertNotVisible:
@@ -898,21 +893,18 @@ appId: com.lalarente.app
 - extendedWaitUntil:
     visible: "Move-In Inspection"
     timeout: 30000
-# room tabs scroll sideways; bring tab 9 into view
+# Go to the last room with Next. The room tabs scroll sideways, but a swipe
+# at a fixed screen height missed the tab strip on a Samsung (4 Dec).
 - repeat:
-    times: 6
+    times: 12
     while:
-      notVisible:
-        id: "inspection-room-tab-9"
+      notVisible: 'Room (\d+) of \1'
     commands:
-      - swipe:
-          start: "85%,22%"
-          end: "15%,22%"
-          duration: 400
+      - tapOn:
+          id: "inspection-next"
       - waitForAnimationToEnd:
           timeout: 600
-- tapOn:
-    id: "inspection-room-tab-9"
+- assertVisible: 'Room (\d+) of \1'
 - assertNotVisible:
     id: "inspection-complete"
 - waitForAnimationToEnd:
@@ -961,19 +953,15 @@ appId: com.lalarente.app
     timeout: 1500
 # export lives on the last room; signing reloads the inspection at room 1
 - repeat:
-    times: 6
+    times: 12
     while:
-      notVisible:
-        id: "inspection-room-tab-9"
+      notVisible: 'Room (\d+) of \1'
     commands:
-      - swipe:
-          start: "85%,22%"
-          end: "15%,22%"
-          duration: 400
+      - tapOn:
+          id: "inspection-next"
       - waitForAnimationToEnd:
           timeout: 600
-- tapOn:
-    id: "inspection-room-tab-9"
+- assertVisible: 'Room (\d+) of \1'
 - waitForAnimationToEnd:
     timeout: 1500
 - scrollUntilVisible:

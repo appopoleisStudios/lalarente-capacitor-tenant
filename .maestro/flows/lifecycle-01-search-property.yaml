@@ -318,8 +318,11 @@ appId: com.lalarente.app
 # real lease open on another property — then My Lease shows that lease and the
 # empty state can't be checked. Only checked when the tenant has no lease.
 - openLink: lalarenteapp://(tenant)/lease
+# "My Lease" is the title of a lease; with no lease the screen reads "No Active
+# Lease" and has no such title (fresh database, 4 Dec: this waited 20 s for a
+# title that was never there).
 - extendedWaitUntil:
-    visible: "My Lease"
+    visible: "My Lease|No Active Lease"
     timeout: 20000
 - runFlow:
     when:

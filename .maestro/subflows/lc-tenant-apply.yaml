@@ -388,10 +388,22 @@ appId: com.lalarente.app
 - waitForAnimationToEnd:
     timeout: 2000
 
-# ── Step 3 Documents: upload dialogs open and cancel; files on record are reused ───
+# ── Step 3 Documents ───────────────────────────────────────────────────────
+# Files from the tenant's last application are reused. With none on record
+# (a fresh start, as the client has), Android uploads real files through the
+# system file picker: before 4 Dec the flow only cancelled the dialogs and
+# passed only because old applications held the files.
 - takeScreenshot: lctenant-apply-step3
 - waitForAnimationToEnd:
     timeout: 1500
+# Each branch below runs only when its button is on screen: bring the ID
+# button (Upload or Replace) into view first, so a small screen can't skip it.
+- scrollUntilVisible:
+    element:
+      id: "tenant-apply-id-doc-(upload|replace)"
+    direction: UP
+    timeout: 20000
+    visibilityPercentage: 100
 - runFlow:
     when:
       visible:
@@ -406,12 +418,28 @@ appId: com.lalarente.app
           centerElement: true
       - tapOn:
           id: "tenant-apply-id-doc-upload"
-      - runFlow: ../subflows/dismiss-doc-picker-android.yaml
       - extendedWaitUntil:
           visible: "Upload Document"
           timeout: 15000
-      - tapOn:
-          text: "Cancel"
+      - runFlow:
+          when:
+            platform: Android
+          commands:
+            - tapOn: "(?i)choose file"
+            - runFlow:
+                file: ../subflows/pick-file-android.yaml
+                env:
+                  FILE_QUERY: "e2e-photo"
+                  FILE_MATCH: 'e2e-photo\..*'
+            - extendedWaitUntil:
+                visible: "e2e-photo.jpg"
+                timeout: 15000
+      - runFlow:
+          when:
+            platform: iOS
+          commands:
+            - tapOn:
+                text: "Cancel"
 - runFlow:
     when:
       visible:
@@ -429,8 +457,32 @@ appId: com.lalarente.app
       - extendedWaitUntil:
           visible: "Upload Document"
           timeout: 15000
-      - tapOn:
-          text: "Cancel"
+      - runFlow:
+          when:
+            platform: Android
+          commands:
+            - tapOn: "(?i)choose file"
+            - runFlow:
+                file: ../subflows/pick-file-android.yaml
+                env:
+                  FILE_QUERY: "e2e-photo"
+                  FILE_MATCH: 'e2e-photo\..*'
+            - extendedWaitUntil:
+                visible: "e2e-photo.jpg"
+                timeout: 15000
+      - runFlow:
+          when:
+            platform: iOS
+          commands:
+            - tapOn:
+                text: "Cancel"
+# same for the income button (Add New with files on record, else Upload)
+- scrollUntilVisible:
+    element:
+      id: "tenant-apply-income-doc-(add-new|upload)"
+    direction: DOWN
+    timeout: 20000
+    visibilityPercentage: 100
 - runFlow:
     when:
       visible:
@@ -454,7 +506,18 @@ appId: com.lalarente.app
           centerElement: true
       - tapOn:
           id: "tenant-apply-income-doc-add-new"
-      - runFlow: ../subflows/dismiss-doc-picker-android.yaml
+      - runFlow:
+          when:
+            platform: Android
+          commands:
+            - runFlow:
+                file: ../subflows/pick-file-android.yaml
+                env:
+                  FILE_QUERY: "e2e-income"
+                  FILE_MATCH: 'e2e-income\..*'
+            - extendedWaitUntil:
+                visible: "e2e-income.pdf"
+                timeout: 15000
       - waitForAnimationToEnd:
           timeout: 3000
       - runFlow:
@@ -466,10 +529,12 @@ appId: com.lalarente.app
                 optional: true
       - waitForAnimationToEnd:
           timeout: 2000
+# (after "Add New" the same id is the "Add More" button: skip once a file is attached)
 - runFlow:
     when:
       visible:
         id: "tenant-apply-income-doc-upload"
+      notVisible: "e2e-income.pdf"
     commands:
       - waitForAnimationToEnd:
           timeout: 1500
@@ -489,7 +554,18 @@ appId: com.lalarente.app
           centerElement: true
       - tapOn:
           id: "tenant-apply-income-doc-upload"
-      - runFlow: ../subflows/dismiss-doc-picker-android.yaml
+      - runFlow:
+          when:
+            platform: Android
+          commands:
+            - runFlow:
+                file: ../subflows/pick-file-android.yaml
+                env:
+                  FILE_QUERY: "e2e-income"
+                  FILE_MATCH: 'e2e-income\..*'
+            - extendedWaitUntil:
+                visible: "e2e-income.pdf"
+                timeout: 15000
       - waitForAnimationToEnd:
           timeout: 3000
       - runFlow:
@@ -538,6 +614,23 @@ appId: com.lalarente.app
           timeout: 2000
 - waitForAnimationToEnd:
     timeout: 1500
+# Android: both files must be attached before leaving the step. A branch above
+# skips when its button is off screen, and files stored from an earlier
+# application would still let the form pass without testing an upload.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - scrollUntilVisible:
+          element:
+            text: "e2e-photo.jpg"
+          direction: UP
+          timeout: 20000
+      - scrollUntilVisible:
+          element:
+            text: "e2e-income.pdf"
+          direction: DOWN
+          timeout: 20000
 - scrollUntilVisible:
     element:
       id: "tenant-apply-next"
