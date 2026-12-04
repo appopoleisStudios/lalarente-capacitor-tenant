@@ -49,21 +49,24 @@ mkdir -p "$OUT"
   fi
   echo "commit:   $(git rev-parse --short HEAD)"
 } | tee "$OUT/device.txt"
-# The photo steps pick the newest photo in the device library, and the
-# application uploads e2e-photo.jpg (ID) and e2e-income.pdf (proof of income)
-# found by name in the file picker: put them on the device and index them
-# (unindexed files don't show in the picker's search).
+# Photos: the flows pick only tiles dated 2030 ("Photo taken on … 2030 …"),
+# so they can only ever pick these test copies, never a real photo on the
+# device (a real phone holds the owner's own pictures). Three copies, for the
+# multi-photo flow. Documents: e2e-photo.jpg (ID) and e2e-income.pdf are found
+# by name in the file picker, which needs them indexed. Any failure stops the
+# run before a photo step could pick something else.
 if [[ "$PLATFORM" == android ]]; then
-  adb -s "$DEVICE" push "$ROOT/.maestro/assets/e2e-photo.jpg" /sdcard/Pictures/e2e-photo.jpg >/dev/null
-  adb -s "$DEVICE" push "$ROOT/.maestro/assets/e2e-income.pdf" /sdcard/Download/e2e-income.pdf >/dev/null
-  # The photo steps tap the picker's first (newest) tile. On a real phone the
-  # owner's own photos come first unless the test photo is newer: date it now
-  # (it has no EXIF date, so the picker orders it by file time).
-  adb -s "$DEVICE" shell touch /sdcard/Pictures/e2e-photo.jpg
-  for f in Pictures/e2e-photo.jpg Download/e2e-income.pdf; do
+  prep_fail() { echo "✗ could not prepare the test files on $DEVICE — stopping" >&2; exit 1; }
+  for i in 1 2 3; do
+    name=e2e-photo.jpg; [[ $i -gt 1 ]] && name="e2e-photo-$i.jpg"
+    adb -s "$DEVICE" push "$ROOT/.maestro/assets/e2e-photo.jpg" "/sdcard/Pictures/$name" >/dev/null || prep_fail
+    adb -s "$DEVICE" shell touch -t "20300101120$i" "/sdcard/Pictures/$name" || prep_fail
     adb -s "$DEVICE" shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE \
-      -d "file:///sdcard/$f" >/dev/null
+      -d "file:///sdcard/Pictures/$name" >/dev/null || prep_fail
   done
+  adb -s "$DEVICE" push "$ROOT/.maestro/assets/e2e-income.pdf" /sdcard/Download/e2e-income.pdf >/dev/null || prep_fail
+  adb -s "$DEVICE" shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE \
+    -d "file:///sdcard/Download/e2e-income.pdf" >/dev/null || prep_fail
 fi
 # Full chain. The viewing must have happened before the tenant can apply
 # (CT7-032), so 02a is followed by moving it into the past and 02d.

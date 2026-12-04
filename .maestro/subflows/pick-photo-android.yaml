@@ -17,7 +17,7 @@ appId: com.lalarente.app
             visible: "Albums"
           commands:
             - tapOn:
-                text: "Photo taken on.*"
+                text: "Photo taken on.*2030.*"
                 index: 0
             - waitForAnimationToEnd:
                 timeout: 1500

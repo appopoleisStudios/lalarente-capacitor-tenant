@@ -571,7 +571,7 @@ appId: com.lalarente.app
       platform: iOS
     commands:
       - tapOn:
-          text: "Photo taken on.*"
+          text: "Photo taken on.*2030.*"
           index: 0
       - waitForAnimationToEnd:
           timeout: 1500
@@ -604,7 +604,7 @@ appId: com.lalarente.app
             visible: "Collections"
           commands:
             - tapOn:
-                text: "Photo taken on.*"
+                text: "Photo taken on.*2030.*"
                 index: 0
             - waitForAnimationToEnd:
                 timeout: 2000

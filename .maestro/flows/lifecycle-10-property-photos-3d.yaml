@@ -61,7 +61,7 @@ appId: com.lalarente.app
 - waitForAnimationToEnd:
     timeout: 2500
 - tapOn:
-    text: "Photo taken on.*"
+    text: "Photo taken on.*2030.*"
     index: 0
 - waitForAnimationToEnd:
     timeout: 1000
@@ -86,7 +86,7 @@ appId: com.lalarente.app
 - waitForAnimationToEnd:
     timeout: 2500
 - tapOn:
-    text: "Photo taken on.*"
+    text: "Photo taken on.*2030.*"
     index: 0
 - waitForAnimationToEnd:
     timeout: 1000
