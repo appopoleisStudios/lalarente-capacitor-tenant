@@ -25,6 +25,11 @@ beforeEach(() => {
   mockSignOut.mockClear();
   mockClearLocal.mockClear();
 });
+// the console spies below must not hide diagnostics in later tests
+afterEach(() => {
+  (console.warn as jest.Mock & { mockRestore?: () => void }).mockRestore?.();
+  (console.error as jest.Mock & { mockRestore?: () => void }).mockRestore?.();
+});
 
 function renderAuth() {
   const wrapper = ({ children }: { children: React.ReactNode }) => (
