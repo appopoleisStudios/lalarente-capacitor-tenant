@@ -418,7 +418,10 @@ function ApplicationCard({
         {app.status === 'lease_offered' && (
           <View style={styles.approvedBanner}>
             <Ionicons name="document-text" size={16} color={colors.rsa.green} />
-            <Text style={styles.approvedText}>Your landlord has sent you a lease to sign.</Text>
+            <Text style={styles.approvedText}>
+              Your landlord has sent you a lease to sign. Open it from Sign Lease Now on your home
+              screen.
+            </Text>
           </View>
         )}
 
