@@ -1953,6 +1953,19 @@ Found while testing on the Android emulator with a real on-screen keyboard.
       fail without the fix)
 - [ ] Gate on build 17
 
+## CT7-080 🟢 Owner "Request Deposit" / "Approve" icons pushed off the button (owner) — fixed (build 18)
+
+- **Found:** hand check of build 17 on the Samsung at its own display density
+  (480), 2026-12-04: on Application Details the two labels wrapped onto 2–3
+  lines and their icons showed only as a white sliver at the left edge.
+- **Cause:** the labels could not shrink beside the icon (no `flexShrink`),
+  so the centred row overflowed both sides.
+- **Fix:** `actionButtonText` gets `flexShrink: 1` (every owner application
+  action button).
+- [x] Fix + regression test (`OwnerApplicationActionIcons.test.tsx`: every
+      label shrinkable; fails without the fix)
+- [ ] Screenshot on the Samsung at its own density
+
 ## CT7-079 🟢 "Request Viewing" label touches its button's edge (tenant) — fixed (build 17)
 
 - **Found:** hand check of build 16 on a real Samsung at its own display
