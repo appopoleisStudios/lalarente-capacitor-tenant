@@ -49,11 +49,17 @@ mkdir -p "$OUT"
   fi
   echo "commit:   $(git rev-parse --short HEAD)"
 } | tee "$OUT/device.txt"
-# The photo steps pick the newest photo in the device library: make sure one exists.
+# The photo steps pick the newest photo in the device library, and the
+# application uploads e2e-photo.jpg (ID) and e2e-income.pdf (proof of income)
+# found by name in the file picker: put them on the device and index them
+# (unindexed files don't show in the picker's search).
 if [[ "$PLATFORM" == android ]]; then
   adb -s "$DEVICE" push "$ROOT/.maestro/assets/e2e-photo.jpg" /sdcard/Pictures/e2e-photo.jpg >/dev/null
-  adb -s "$DEVICE" shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE \
-    -d file:///sdcard/Pictures/e2e-photo.jpg >/dev/null
+  adb -s "$DEVICE" push "$ROOT/.maestro/assets/e2e-income.pdf" /sdcard/Download/e2e-income.pdf >/dev/null
+  for f in Pictures/e2e-photo.jpg Download/e2e-income.pdf; do
+    adb -s "$DEVICE" shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE \
+      -d "file:///sdcard/$f" >/dev/null
+  done
 fi
 # Full chain. The viewing must have happened before the tenant can apply
 # (CT7-032), so 02a is followed by moving it into the past and 02d.

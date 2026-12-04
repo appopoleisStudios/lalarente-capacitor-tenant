@@ -1,0 +1,19 @@
+# Android system file picker (DocumentsUI): find a file by name and pick it.
+# Env: FILE_QUERY (typed into the picker's search), FILE_MATCH (regex for the
+# result's label; it must not match the search text itself, e.g.
+# 'e2e-photo\..*'). run-lifecycle-e2e.sh pushes the test files and has the
+# phone index them, otherwise search finds nothing ("No matches in Recent").
+appId: com.lalarente.app
+---
+- extendedWaitUntil:
+    visible: "(Recent|Recents|Browse.*|Images|Documents|Downloads)"
+    timeout: 15000
+- tapOn: "Search"
+- inputText: ${FILE_QUERY}
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: ${FILE_MATCH}
+    timeout: 15000
+- tapOn: ${FILE_MATCH}
+- waitForAnimationToEnd:
+    timeout: 3000
