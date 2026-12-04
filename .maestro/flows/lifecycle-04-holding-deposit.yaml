@@ -447,14 +447,13 @@ appId: com.lalarente.app
     timeout: 20000
 - waitForAnimationToEnd:
     timeout: 1500
-- scrollUntilVisible:
-    element:
-      text: ".*${LC_PROPERTY_TITLE}.*"
-    direction: DOWN
+# The Approved section is at the top. No scroll to the title: with an older
+# application on the same home further down, the scroll centred that one and
+# pushed this one off screen (fresh start, 4 Dec).
+- extendedWaitUntil:
+    visible: "(?i).*approved.*"
     timeout: 20000
-    visibilityPercentage: 60
-    centerElement: true
-- assertVisible: "(?i).*approved.*"
+- assertVisible: ".*${LC_PROPERTY_TITLE}.*"
 - openLink: lalarenteapp://(tenant)/search
 - extendedWaitUntil:
     visible:
