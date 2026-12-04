@@ -78,13 +78,13 @@ const STATUS_CONFIG: Record<
   lease_offered: {
     label: 'Lease Offered',
     color: colors.rsa.green,
-    bg: '#E6F7F0',
+    bg: colors.success[50],
     icon: 'document-text',
   },
   lease_signed: {
     label: 'Lease Signed',
     color: colors.rsa.green,
-    bg: '#E6F7F0',
+    bg: colors.success[50],
     icon: 'checkmark-done-circle',
   },
   rejected: { label: 'Not Selected', color: '#6B7280', bg: '#F3F4F6', icon: 'close-circle' },

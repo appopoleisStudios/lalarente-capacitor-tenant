@@ -55,5 +55,7 @@ it.each([
     bg = StyleSheet.flatten(node.props.style as StyleProp<ViewStyle>)?.backgroundColor;
     node = node.parent;
   }
-  expect(bg).toBe('#4CAF50'); // the approved green
+  // the screen's own approved green (a literal in OwnerApplicationsScreen)
+  // eslint-disable-next-line no-restricted-syntax
+  expect(bg).toBe('#4CAF50');
 });
