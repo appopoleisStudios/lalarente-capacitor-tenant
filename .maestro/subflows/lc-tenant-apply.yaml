@@ -599,6 +599,23 @@ appId: com.lalarente.app
           timeout: 2000
 - waitForAnimationToEnd:
     timeout: 1500
+# Android: both files must be attached before leaving the step. A branch above
+# skips when its button is off screen, and files stored from an earlier
+# application would still let the form pass without testing an upload.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - scrollUntilVisible:
+          element:
+            text: "e2e-photo.jpg"
+          direction: UP
+          timeout: 20000
+      - scrollUntilVisible:
+          element:
+            text: "e2e-income.pdf"
+          direction: DOWN
+          timeout: 20000
 - scrollUntilVisible:
     element:
       id: "tenant-apply-next"
