@@ -2018,6 +2018,21 @@ phone gate runs at 420, native density is checked by hand.
       09:48–09:50 UTC
 - [ ] Decide: retry idempotent reads once on timeout; keep writes as they are
 
+## CT7-083 🟢 A tap on a maintenance request opens "Archive request?" (owner, tenant) — fixed (build 19)
+
+- **Found:** emulator, build 18 gate, 2026-12-05 00:42: a tap on the owner's
+  maintenance card opened "Archive request?" instead of the request.
+- **Cause:** the maintenance lists archive on long press; React Native counts
+  a press of 500 ms as long, and on a busy phone a quick tap's release can
+  arrive later than that. The prompt asks to confirm, so nothing was lost.
+- **Fix:** `AnimatedButton` waits 800 ms before a press counts as long when
+  the button has a long-press action (owner and tenant maintenance lists);
+  plain buttons keep React Native's default. The gate flows stay strict (no
+  retry on the archive prompt), so a regression still fails them.
+- [x] Fix + regression test (`AnimatedButtonLongPress.test.tsx`: 800 ms by
+      default, overridable, plain buttons unchanged; fails without the fix)
+- [ ] Gate on build 19
+
 ## CT7-081 🟠 Application vanishes from the tenant's My Applications once a lease is offered (tenant, owner) — fixed (build 18)
 
 - **Found:** 2026-12-04, gate runs on the Samsung and the emulator: "My
