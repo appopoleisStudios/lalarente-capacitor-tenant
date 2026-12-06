@@ -41,8 +41,9 @@ Release gate (CLAUDE.md) — checks run on this build
       CT7-019 approve with the holding deposit unpaid → refused (P0001)
     Checked in the database afterwards: lease active, signed by owner and
     tenant, PDF stored; maintenance request completed with the vendor's quote
-    approved; 2B Datura rented. The application step uploads a real ID photo
-    and proof-of-income PDF through the system file picker.
+    approved; 2B Datura rented. The application step uploads test files
+    (e2e-photo.jpg into the ID field, e2e-income.pdf into the income field)
+    through the system file picker.
   ✓ Android guards on emulator-5554 (scripts/run-android-guards.sh): 11/11
     passed 2026-12-05 (.maestro/android-guards-20261205-042716):
     tenant-tabbar-guard, vendor-tabbar-guard, android-lease-sign-guard
@@ -51,13 +52,14 @@ Release gate (CLAUDE.md) — checks run on this build
     gate-smoke, ct7-067-role-switch (6×)
 
   Real phone (Samsung SM-E426B, Android 13) — PENDING for build 19:
-  Phone setup for both: display density 420 (the flows are written for it),
-  autofill off, screen kept on; put back afterwards.
+  Phone setup for both (the guards script does this itself; the lifecycle
+  run is wrapped in the same setup): display density 420 (the flows are
+  written for it), autofill off, screen kept on; put back afterwards.
   - [ ] Lifecycle chain 01 → 08 (DEVICE=<phone> scripts/run-lifecycle-e2e.sh)
   - [ ] Android guards (scripts/run-phone-guards.sh)
   - [ ] Screens at the phone's own density (CT7-079/080/081)
   Build 18 (same app code except CT7-083) on the Samsung, 4 Dec: lifecycle
-  01 → 05 passed (real uploads, lease created and signed by both, PDF), and
+  01 → 05 passed (test-file uploads, lease created and signed by both, PDF), and
   06 passed its photo steps before the phone was unplugged.
 
 New since build 16 (the last build the client has)
@@ -99,8 +101,9 @@ Owner
 Known issues still present in build 19
 --------------------------------------
   - CT7-082: a request can occasionally be slow. Three cases on 3–4 Dec:
-    sign-out stalled, an application took over 10 s to open and timed out,
-    and a viewing request was saved 84 s after the tap. The screen either
+    sign-out stalled (since build 19 the phone signs out anyway, CT7-078),
+    an application took over 10 s to open and timed out, and a viewing
+    request was saved 84 s after the tap. The screen either
     recovers or shows a timeout; no data was lost. Cause under
     investigation.
   - CT7-069: Android's PDF printing can fail on the first print after the
