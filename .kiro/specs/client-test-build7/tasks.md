@@ -1966,9 +1966,9 @@ Done on build 18:
 - [x] Jest on main 7557eac4: 1143/1143 (142 suites)
 - [x] Emulator chain 01 → 05 passed, with the three database rules (CT7-019,
       030, 032) refused as they must be; stopped at 05 to run the phone first
-- [x] Samsung (R9ZT40AB1XR) chain 01 → 05 passed (real ID + income PDF
-      uploads, deposit, lease created and signed by both, PDF, Lease Journey);
-      06 passed its photo steps (Samsung picker, test photo only) and reached the
+- [x] Samsung (R9ZT40AB1XR) chain 01 → 05 passed (actual uploads of test
+      files into the ID and income fields, deposit, lease created and signed by both, PDF, Lease Journey);
+      06 passed its photo steps (Samsung picker, a test photo dated 2030) and reached the
       tenant comments; the run was stopped there when the phone was unplugged
 
 Still to do before the APK goes out:
@@ -1986,7 +1986,7 @@ Test-flow breaks found and fixed on 4 Dec (tests only, no app change):
 | Flow | Break | Fix | PR |
 |---|---|---|---|
 | lifecycle-01 | waited for a "My Lease" title that a tenant with no lease never sees | wait for "My Lease" or "No Active Lease" | #295 |
-| lc-tenant-apply (03a) | cancelled the upload dialogs; passed only on files from old applications | real ID + income PDF uploads through the file picker, buttons scrolled into view, both file names required | #295 |
+| lc-tenant-apply (03a) | cancelled the upload dialogs; passed only on files from old applications | actual uploads of test files (e2e-photo.jpg, e2e-income.pdf) into the ID and income fields through the file picker, buttons scrolled into view, both file names required | #295 |
 | lifecycle-04 | "Approved" + title anywhere on the screen | the approved card itself must hold the title (card status test id, CT7-081) | #295 |
 | lifecycle-05 | looked DOWN for "You Signed Lease" on a newest-first timeline | looks UP | #295 |
 | lifecycle-06 | room tabs swiped at a fixed screen height (missed on the Samsung) | Next / Previous until "Room N of N" / "Room 1 of N" | #295 |
@@ -1994,21 +1994,24 @@ Test-flow breaks found and fixed on 4 Dec (tests only, no app change):
 | photo steps (06, 07, 07d, 10, 10b, photo-remove) | tapped fixed screen points: on the Samsung's half-sheet picker nothing was picked; the "newest photo" could have been the phone owner's own | test photos dated 2030 on the device; only "Photo taken on … 2030 …" tiles are tapped (retry, never deselect); runner stops if the files can't be prepared | #295, #298 |
 | pick-photo-android | handled only Google's picker; Samsung's cropper not handled | both pickers + CROP | #298 |
 
-Not app bugs, recorded for the gate: three request stalls of 10–30 s on
-4 Dec (CT7-082 below); runs collided with someone testing build 16 on the
+Issues observed during testing, recorded for the gate: request delays on
+3–4 Dec, cause still under investigation (CT7-082 below); runs collided with someone testing build 16 on the
 shared client accounts at 13:58–14:17 (lease signed, inspection with real
 photos) — CT7-039; the full chain at the Samsung's own density (480) fails
 on flows written for a 420-density screen (checks without scrolling) — the
 phone gate runs at 420, native density is checked by hand.
 
-## CT7-082 🟡 Requests sometimes stall 10–30 s (tenant, owner) — open
+## CT7-082 🟡 Requests sometimes stall or time out (tenant, owner) — open
 
-- **Seen:** 4 Dec, three times in two devices: tenant viewing request
-  (emulator; the insert landed 84 s after the tap), owner Application
-  Details "Loading application…" (Samsung; "Profile fetch timed out after
-  10s" in the app log; opened in 2 s by hand right after), and the CT7-078
-  sign-out stall on 3 Dec. The screen waits and recovers or times out; no
-  data was lost.
+- **Seen:** three incidents on 3–4 Dec, on two devices:
+  - 3 Dec: the CT7-078 sign-out stall (the server's reply never came).
+  - 4 Dec: owner Application Details "Loading application…" (Samsung;
+    "Profile fetch timed out after 10s" in the app log; opened in 2 s by
+    hand right after).
+  - 4 Dec: tenant viewing request (emulator); the request was saved in the
+    database 84 s after the tap.
+    The screen either waited and recovered or timed out (10–30 s timeouts);
+    no data was lost.
 - **Not yet known:** whether the delay is on the server (Supabase) or the
   connection; the server logs could not be read from this session.
 - [ ] Read the Supabase API / Postgres logs for 04 Dec 07:21–07:23 UTC and
