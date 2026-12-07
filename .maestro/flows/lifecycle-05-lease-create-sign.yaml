@@ -734,48 +734,12 @@ appId: com.lalarente.app
     id: "owner-lease-view-document"
 - waitForAnimationToEnd:
     timeout: 5000
-# The PDF opens in Chrome. A fresh emulator's Chrome shows its welcome screen
-# first, which blocked the rest of this flow (3 Dec).
 - runFlow:
-    when:
-      visible: "Use without an account"
-    commands:
-      - tapOn: "Use without an account"
-      - waitForAnimationToEnd:
-          timeout: 3000
-      - runFlow:
-          when:
-            visible: "No thanks"
-          commands:
-            - tapOn: "No thanks"
-# On Samsung phones without a default browser the PDF opens in Samsung
-# Internet, which asks "Download file or open it?" and can't be captured by
-# Maestro's screenshot (it returns null and fails the flow, 6 Dec). There the
-# check is that the browser opened with the document; elsewhere, screenshot.
-# the app handed the document off: its own screen is no longer in front
-- assertNotVisible:
-    id: "owner-lease-view-document"
-- runFlow:
-    when:
-      visible:
-        id: "com\\.sec\\.android\\.app\\.sbrowser:id/.*"
-    commands:
-      # Samsung Internet got the lease PDF: it asks what to do with it, or
-      # shows the file
-      - assertVisible: "(Download file or open it\\?|.*\\.pdf.*)"
-      - runFlow:
-          when:
-            visible: "Download file or open it\\?"
-          commands:
-            - pressKey: back
-            - waitForAnimationToEnd:
-                timeout: 1500
-- runFlow:
-    when:
-      notVisible:
-        id: "com\\.sec\\.android\\.app\\.sbrowser:id/.*"
-    commands:
-      - takeScreenshot: lc05-owner-lease-document
+    file: ../subflows/external-document.yaml
+    env:
+      SOURCE_ID: "owner-lease-view-document"
+      BROWSER_TEXT: "(Download file or open it\\?|.*\\.pdf.*)"
+      SHOT: "lc05-owner-lease-document"
 - waitForAnimationToEnd:
     timeout: 1500
 
@@ -953,7 +917,12 @@ appId: com.lalarente.app
     id: "tenant-lease-view-document"
 - waitForAnimationToEnd:
     timeout: 5000
-- takeScreenshot: lc05-tenant-lease-document
+- runFlow:
+    file: ../subflows/external-document.yaml
+    env:
+      SOURCE_ID: "tenant-lease-view-document"
+      BROWSER_TEXT: "(Download file or open it\\?|.*\\.pdf.*)"
+      SHOT: "lc05-tenant-lease-document"
 - waitForAnimationToEnd:
     timeout: 1500
 

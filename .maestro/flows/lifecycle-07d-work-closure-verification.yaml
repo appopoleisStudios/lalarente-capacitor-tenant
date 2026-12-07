@@ -999,7 +999,12 @@ appId: com.lalarente.app
           index: 0
       - waitForAnimationToEnd:
           timeout: 4000
-      - takeScreenshot: lcx-tenant-work-order
+      - runFlow:
+          file: ../subflows/external-document.yaml
+          env:
+            SOURCE_ID: ""
+            BROWSER_TEXT: ".+"
+            SHOT: "lcx-tenant-work-order"
       - waitForAnimationToEnd:
           timeout: 1500
 - openLink: lalarenteapp://(tenant)/
@@ -1051,7 +1056,12 @@ appId: com.lalarente.app
           id: "owner-maintenance-detail-work-order"
       - waitForAnimationToEnd:
           timeout: 4000
-      - takeScreenshot: lcx-owner-work-order
+      - runFlow:
+          file: ../subflows/external-document.yaml
+          env:
+            SOURCE_ID: "owner-maintenance-detail-work-order"
+            BROWSER_TEXT: ".+"
+            SHOT: "lcx-owner-work-order"
       - waitForAnimationToEnd:
           timeout: 1500
 - openLink: lalarenteapp://(owner)/
