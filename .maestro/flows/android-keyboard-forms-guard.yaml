@@ -21,12 +21,12 @@ appId: com.lalarente.app
       visible:
         id: "owner-application-back"
     commands:
-      - scrollUntilVisible:
-          element:
+      # Reject sits in the fixed action bar at the bottom: it never scrolls,
+      # so centring it timed out on a long application (Samsung, 7 Dec)
+      - extendedWaitUntil:
+          visible:
             id: "owner-application-reject"
-          direction: DOWN
           timeout: 15000
-          centerElement: true
       - tapOn:
           id: "owner-application-reject"
       - tapOn:
