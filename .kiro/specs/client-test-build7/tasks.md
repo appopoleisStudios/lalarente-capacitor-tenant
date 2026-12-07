@@ -2033,6 +2033,37 @@ phone gate runs at 420, native density is checked by hand.
       default, overridable, plain buttons unchanged; fails without the fix)
 - [ ] Gate on build 19
 
+## CT7-084 🟠 Owners can't choose the vendor: autopilot routes every job first (owner, vendor) — open (build 20)
+
+- **Found:** 7 Dec, answering "does owner-assigns-a-vendor work end to end?".
+  It is not reachable, and the gate never ran it.
+- **How it works today:** creating a request calls the `owner-autopilot`
+  function at once (`maintenanceRequests.api.ts:196`). It invites the
+  property's dedicated vendors, else the first 8 vendors offering the
+  category (`resolveVendors`: no service area, rating or verification), and
+  only goes to the open market when no vendor offers the category. The
+  owner's "Push to Vendors" (Select Specific Vendors / Open Market) shows only
+  while a request is unrouted (`canPushToVendors`), so practically never;
+  "Assign Vendor" shows only for `awaiting_owner_dispatch`. There is no way
+  to turn autopilot off. Lifecycle 07 skipped all three owner routing
+  blocks on the 6 Dec emulator and 7 Dec Samsung runs.
+- **Checked:** vendors can read only requests they were invited to or
+  selected for (test vendor: 7 of 7 invited; owner's requests all
+  autopilot-invited, none public). Same behaviour in build 16, so not a
+  regression.
+- **Decision (user, 7 Dec):** owner choice + smarter autopilot; ship build
+  19 now, this in build 20:
+  - [ ] Owner setting "Autopilot routing" on/off; off = the owner picks
+        specific vendors, dedicated vendors or the open market
+  - [ ] "Invite another vendor" on a request until a quote is accepted
+  - [ ] Autopilot picks by service area, then verified badge, then rating
+        (not the first 8 rows)
+  - [ ] Lifecycle 07e: owner picks one vendor → only that vendor sees it
+        (database check with a second, uninvited vendor account) → quote →
+        PO; plus the autopilot and open-market paths
+- Related design (rate card, proof, verified badge): the Vendor Quoting &
+  Verification design doc.
+
 ## CT7-081 🟠 Application vanishes from the tenant's My Applications once a lease is offered (tenant, owner) — fixed (build 18)
 
 - **Found:** 2026-12-04, gate runs on the Samsung and the emulator: "My
