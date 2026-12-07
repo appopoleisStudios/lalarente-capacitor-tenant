@@ -752,11 +752,17 @@ appId: com.lalarente.app
 # Internet, which asks "Download file or open it?" and can't be captured by
 # Maestro's screenshot (it returns null and fails the flow, 6 Dec). There the
 # check is that the browser opened with the document; elsewhere, screenshot.
+# the app handed the document off: its own screen is no longer in front
+- assertNotVisible:
+    id: "owner-lease-view-document"
 - runFlow:
     when:
       visible:
         id: "com\\.sec\\.android\\.app\\.sbrowser:id/.*"
     commands:
+      # Samsung Internet got the lease PDF: it asks what to do with it, or
+      # shows the file
+      - assertVisible: "(Download file or open it\\?|.*\\.pdf.*)"
       - runFlow:
           when:
             visible: "Download file or open it\\?"

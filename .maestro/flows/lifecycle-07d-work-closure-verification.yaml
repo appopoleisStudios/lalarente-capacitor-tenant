@@ -569,13 +569,17 @@ appId: com.lalarente.app
     timeout: 20000
 # The pending-verification row renders at the top once data loads; wait for
 # it instead of scrolling down past it before it appears.
+# this run's job (other closures can be waiting on the shared accounts)
 - extendedWaitUntil:
     visible:
       id: "tenant-report-closure-row"
+      containsDescendants:
+        - text: ".*LC-${LC_TOKEN}.*"
     timeout: 25000
 - tapOn:
     id: "tenant-report-closure-row"
-    index: 0
+    containsDescendants:
+      - text: ".*LC-${LC_TOKEN}.*"
 - extendedWaitUntil:
     visible:
       id: "tenant-verify-title"

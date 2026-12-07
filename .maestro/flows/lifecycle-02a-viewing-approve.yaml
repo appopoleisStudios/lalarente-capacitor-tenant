@@ -49,7 +49,8 @@ appId: com.lalarente.app
     timeout: 1500
 - tapOn:
     id: "tenant-viewing-card"
-    index: 0
+    containsDescendants:
+      - text: ".*${LC_PROPERTY_TITLE}.*"
 - extendedWaitUntil:
     visible:
       id: "tenant-viewing-detail-back"
@@ -299,7 +300,8 @@ appId: com.lalarente.app
     timeout: 20000
 - tapOn:
     id: "tenant-viewing-card"
-    index: 0
+    containsDescendants:
+      - text: ".*${LC_PROPERTY_TITLE}.*"
 - extendedWaitUntil:
     visible:
       id: "tenant-viewing-detail-back"
