@@ -1,0 +1,115 @@
+LaLarente App - Build Information
+==================================
+
+Build Date: 2026-12-05
+Build Type: Client Testing (Alpha)
+
+Version Information:
+  Version:      1.0.0
+  Build Number: 19
+  Revision:     0
+  Full Version: 1.0.0-build.19-rev.0
+
+Android Information:
+  Version Code: 19
+  Version Name: 1.0.0
+  Package:      com.lalarente.app
+  SHA-256:      7a782546f0a206573be00f704fd8db682886f7a1a666395744f0d9f0c1268cc3
+  Source:       main @ 6fb06e84 (merge of #301). Built from a clean main
+                checkout. Builds 17 and 18 were internal gate builds and were
+                never sent to the client.
+
+Build Configuration:
+  Platform:     Android
+  Build Type:   APK (Release)
+  Build Method: Local Gradle (assembleRelease)
+  Minify:       Enabled
+  Hermes:       Enabled
+
+Release gate (CLAUDE.md) — checks run on this build
+---------------------------------------------------
+  ✓ CI green on every PR (Lint, Tests, TypeScript)
+  ✓ Senior Auditor (Codex gpt-6-astra) and GitHub review on every PR;
+    findings fixed and re-reviewed before merge
+  ✓ Every fix ships with a regression test that fails without it
+  ✓ Jest on main 6fb06e84: 1147/1147 (143 suites)
+  ✓ Lifecycle chain 01 → 08 on emulator-5554 with this APK, from a clean
+    fixture, in one run: 15/15 passed, 2026-12-05
+    (.maestro/lifecycle-20261205-023520), including the database rules:
+      CT7-030 second open viewing for the same home → refused (23505)
+      CT7-032 application before the viewing has happened → refused (P0001)
+      CT7-019 approve with the holding deposit unpaid → refused (P0001)
+    Checked in the database afterwards: lease active, signed by owner and
+    tenant, PDF stored; maintenance request completed with the vendor's quote
+    approved; 2B Datura rented. The application step uploads test files
+    (e2e-photo.jpg into the ID field, e2e-income.pdf into the income field)
+    through the system file picker.
+  ✓ Android guards on emulator-5554 (scripts/run-android-guards.sh): 11/11
+    passed 2026-12-05 (.maestro/android-guards-20261205-042716):
+    tenant-tabbar-guard, vendor-tabbar-guard, android-lease-sign-guard
+    (normal and 10× slowed animation), android-keyboard-forms-guard,
+    android-sheets-owner/tenant/vendor, ct7-027-add-property-address-search,
+    gate-smoke, ct7-067-role-switch (6×)
+
+  Real phone (Samsung SM-E426B, Android 13) — PENDING for build 19:
+  Phone setup for both (the guards script does this itself; the lifecycle
+  run is wrapped in the same setup): display density 420 (the flows are
+  written for it), autofill off, screen kept on; put back afterwards.
+  - [ ] Lifecycle chain 01 → 08 (DEVICE=<phone> scripts/run-lifecycle-e2e.sh)
+  - [ ] Android guards (scripts/run-phone-guards.sh)
+  - [ ] Screens at the phone's own density (CT7-079/080/081)
+  Build 18 (same app code except CT7-083) on the Samsung, 4 Dec: lifecycle
+  01 → 05 passed (test-file uploads, lease created and signed by both, PDF), and
+  06 passed its photo steps before the phone was unplugged.
+
+New since build 16 (the last build the client has)
+--------------------------------------------------
+  ✓ CT7-078 Logout said "Could not sign out" when the server's reply
+    stalled. The session is now ended on the phone when the server can't be
+    reached; a refusal from the server itself is still reported (#294).
+  ✓ CT7-079 "Request Viewing" touched its button's edge on the Samsung at
+    its own display density (#294).
+  ✓ CT7-080 Owner Application Details: "Request Deposit" / "Approve
+    (deposit required)" / "Request Holding Deposit" icons were pushed off the
+    button when the label wrapped (#296).
+  ✓ CT7-081 A tenant's application disappeared from My Applications once
+    the owner offered or signed the lease ("2 total", one card). Lease stages
+    now show under Approved ("Lease Offered" / "Lease Signed"); no status can
+    vanish; owner list shows them green (#297).
+  ✓ CT7-083 A quick tap on a maintenance request could open "Archive
+    request?" instead of the request (long press at 500 ms). Long press now
+    needs 800 ms on the maintenance lists (#301).
+  Tests and gate flows: #295, #298 (fresh-start uploads, Samsung photo
+  picker; photo steps select only tiles dated 2030, which targets the test
+  photos the runner places on the device).
+
+Client release notes — since build 16
+=====================================
+Tenant
+  - Logout works even on a weak connection.
+  - My Applications shows every application, including ones where the
+    landlord has sent you a lease ("Lease Offered") or it is signed.
+  - Tapping a maintenance request opens it (no accidental "Archive" prompt).
+  - The "Request Viewing" label fits its button better on smaller screens.
+
+Owner
+  - Logout works even on a weak connection.
+  - Application Details buttons keep their icons on smaller screens.
+  - Applications at the lease stages show green in your Applications list.
+  - Tapping a maintenance request opens it (no accidental "Archive" prompt).
+
+Known issues still present in build 19
+--------------------------------------
+  - CT7-082: a request can occasionally be slow. Three cases on 3–4 Dec:
+    sign-out stalled (since build 19 the phone signs out anyway, CT7-078),
+    an application took over 10 s to open and timed out, and a viewing
+    request was saved 84 s after the tap. The screen either
+    recovers or shows a timeout; no data was lost. Cause under
+    investigation.
+  - CT7-069: Android's PDF printing can fail on the first print after the
+    app starts; the app warms the printer up and retries — a workaround.
+  - CT7-076 follow-up: My Lease shows only the newest lease awaiting
+    signature.
+  - Earlier client reports CT7-034..042 are still open; each is described
+    in .kiro/specs/client-test-build7/tasks.md.
+  - Client and automated tests share test accounts (CT7-039).
