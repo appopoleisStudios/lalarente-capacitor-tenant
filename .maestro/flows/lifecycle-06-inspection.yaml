@@ -134,16 +134,23 @@ appId: com.lalarente.app
     id: "owner-schedule-inspection-type-move_in"
 - waitForAnimationToEnd:
     timeout: 1500
+# The owner can have other active leases (the client tests on the same
+# accounts: a second active lease on another home moved this run's inspection
+# there on 6 Dec). The screen pre-selects the lease it was opened from; tap
+# this property's card, never simply the first one.
 - scrollUntilVisible:
     element:
       id: "owner-schedule-inspection-lease"
+      containsDescendants:
+        - text: ".*${LC_PROPERTY_TITLE}.*"
     direction: DOWN
     timeout: 20000
     visibilityPercentage: 60
     centerElement: true
 - tapOn:
     id: "owner-schedule-inspection-lease"
-    index: 0
+    containsDescendants:
+      - text: ".*${LC_PROPERTY_TITLE}.*"
 - waitForAnimationToEnd:
     timeout: 1500
 - scrollUntilVisible:
@@ -629,9 +636,17 @@ appId: com.lalarente.app
     timeout: 20000
 - waitForAnimationToEnd:
     timeout: 1500
+# Other rows can carry a Sign prompt (inspections on other homes, e.g. from
+# the client's own testing on these accounts): take the one in this
+# property's row. The fixture reset cancels this tenant's pending inspections
+# on the lifecycle properties, so this run's is the only one there.
 - scrollUntilVisible:
     element:
       id: "tenant-report-inspection-sign"
+      childOf:
+        id: "tenant-report-inspection-row"
+        containsDescendants:
+          - text: ".*${LC_PROPERTY_TITLE}.*"
     direction: DOWN
     timeout: 20000
     visibilityPercentage: 100
@@ -640,6 +655,10 @@ appId: com.lalarente.app
 # scrolled up under the header by the centring above
 - tapOn:
     id: "tenant-report-inspection-sign"
+    childOf:
+      id: "tenant-report-inspection-row"
+      containsDescendants:
+        - text: ".*${LC_PROPERTY_TITLE}.*"
 - extendedWaitUntil:
     visible: "Move-In Inspection"
     timeout: 30000
@@ -889,20 +908,27 @@ appId: com.lalarente.app
     timeout: 1500
 # Completed work orders are listed above the inspection reports and grow with
 # every run, so the signature prompt can start below the fold. Several rows can
-# carry a Sign prompt (inspections on other properties), so take the one under
-# this property's row. The fixture reset cancels this tenant's pending
-# inspections on the lifecycle properties, so the run's move-in inspection is
-# the only unsigned one for ${LC_PROPERTY_TITLE}.
+# carry a Sign prompt (inspections on other properties), so take the one inside
+# this property's row ("below" its title also matched another home's prompt
+# further down). The fixture reset cancels this tenant's pending inspections on
+# the lifecycle properties, so the run's move-in inspection is the only
+# unsigned one for ${LC_PROPERTY_TITLE}.
 - scrollUntilVisible:
     element:
       id: "tenant-report-inspection-sign"
-      below: ".*${LC_PROPERTY_TITLE}.*"
+      childOf:
+        id: "tenant-report-inspection-row"
+        containsDescendants:
+          - text: ".*${LC_PROPERTY_TITLE}.*"
     direction: DOWN
     timeout: 20000
     visibilityPercentage: 100
 - tapOn:
     id: "tenant-report-inspection-sign"
-    below: ".*${LC_PROPERTY_TITLE}.*"
+    childOf:
+      id: "tenant-report-inspection-row"
+      containsDescendants:
+        - text: ".*${LC_PROPERTY_TITLE}.*"
 - extendedWaitUntil:
     visible: "Move-In Inspection"
     timeout: 30000

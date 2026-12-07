@@ -84,8 +84,17 @@ appId: com.lalarente.app
     id: "quote-duration-picker"
 - extendedWaitUntil:
     visible:
-      id: "quote-duration-1-day"
+      id: "quote-duration-1-2-hours"
     timeout: 20000
+# the options open below the picker; on a phone screen they can start under
+# the fixed Save Draft / Submit bar (6 Dec): bring "1 day" to the middle
+- scrollUntilVisible:
+    element:
+      id: "quote-duration-1-day"
+    direction: DOWN
+    timeout: 20000
+    visibilityPercentage: 100
+    centerElement: true
 - tapOn:
     id: "quote-duration-1-day"
 - assertVisible: ".*1 day.*"

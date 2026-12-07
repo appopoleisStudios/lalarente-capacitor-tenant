@@ -661,6 +661,16 @@ appId: com.lalarente.app
     optional: true
 - waitForAnimationToEnd:
     timeout: 1500
+# Samsung's share sheet (titled with the file name) has no Close button and
+# lists the phone owner's own contacts: close it with Back
+- runFlow:
+    when:
+      visible: "Lease_.*\\.pdf"
+    commands:
+      - pressKey: back
+      - waitForAnimationToEnd:
+          timeout: 1500
+- assertNotVisible: "Lease_.*\\.pdf"
 - scrollUntilVisible:
     element:
       id: "owner-lease-contact-tenant"
@@ -738,7 +748,28 @@ appId: com.lalarente.app
             visible: "No thanks"
           commands:
             - tapOn: "No thanks"
-- takeScreenshot: lc05-owner-lease-document
+# On Samsung phones without a default browser the PDF opens in Samsung
+# Internet, which asks "Download file or open it?" and can't be captured by
+# Maestro's screenshot (it returns null and fails the flow, 6 Dec). There the
+# check is that the browser opened with the document; elsewhere, screenshot.
+- runFlow:
+    when:
+      visible:
+        id: "com\\.sec\\.android\\.app\\.sbrowser:id/.*"
+    commands:
+      - runFlow:
+          when:
+            visible: "Download file or open it\\?"
+          commands:
+            - pressKey: back
+            - waitForAnimationToEnd:
+                timeout: 1500
+- runFlow:
+    when:
+      notVisible:
+        id: "com\\.sec\\.android\\.app\\.sbrowser:id/.*"
+    commands:
+      - takeScreenshot: lc05-owner-lease-document
 - waitForAnimationToEnd:
     timeout: 1500
 
