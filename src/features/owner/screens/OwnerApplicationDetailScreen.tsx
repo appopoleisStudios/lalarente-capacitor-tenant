@@ -711,7 +711,13 @@ export default function OwnerApplicationDetailScreen() {
                       size={20}
                       color="#FFF"
                     />
-                    <Text style={styles.actionButtonText}>
+                    {/* CT7-085: shrink to fit three lines rather than touch the edge */}
+                    <Text
+                      style={styles.actionButtonText}
+                      numberOfLines={3}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.7}
+                    >
                       {depositGateCleared ? 'Approve' : 'Approve (deposit required)'}
                     </Text>
                   </>
@@ -1184,6 +1190,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 14,
+    // CT7-085: a wrapped label ran right up to the edge (Samsung, its own
+    // density, 7 Dec); three buttons share the row, so keep it small
+    paddingHorizontal: 8,
     borderRadius: 8,
     gap: 8,
   },
