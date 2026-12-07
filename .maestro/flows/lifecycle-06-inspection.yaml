@@ -813,6 +813,16 @@ appId: com.lalarente.app
     timeout: 20000
 - waitForAnimationToEnd:
     timeout: 1500
+# The form can open already scrolled down to the pre-filled description, with
+# the title above it (Samsung, 7 Dec): look up first, then down.
+- scrollUntilVisible:
+    element:
+      id: "maintenance-title-input"
+    direction: UP
+    timeout: 10000
+    visibilityPercentage: 60
+    centerElement: true
+    optional: true
 - scrollUntilVisible:
     element:
       id: "maintenance-title-input"
