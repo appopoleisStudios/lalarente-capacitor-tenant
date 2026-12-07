@@ -2039,28 +2039,36 @@ phone gate runs at 420, native density is checked by hand.
   It is not reachable, and the gate never ran it.
 - **How it works today:** creating a request calls the `owner-autopilot`
   function at once (`maintenanceRequests.api.ts:196`). It invites the
-  property's dedicated vendors, else the first 8 vendors offering the
-  category (`resolveVendors`: no service area, rating or verification), and
-  only goes to the open market when no vendor offers the category. The
+  property's dedicated vendors, else any 8 vendors offering the category
+  (`resolveVendors`: `.limit(8)` with no order, so arbitrary; no service
+  area, rating or verification), and goes to the open market only when
+  neither finds anyone (including a request with no category and no
+  dedicated vendor). The
   owner's "Push to Vendors" (Select Specific Vendors / Open Market) shows only
-  while a request is unrouted (`canPushToVendors`), so practically never;
+  while `acknowledged_at` is set and `vendor_routed_at` is not
+  (`canPushToVendors`); autopilot sets both at once, so practically never;
   "Assign Vendor" shows only for `awaiting_owner_dispatch`. There is no way
   to turn autopilot off. Lifecycle 07 skipped all three owner routing
   blocks on the 6 Dec emulator and 7 Dec Samsung runs.
-- **Checked:** vendors can read only requests they were invited to or
-  selected for (test vendor: 7 of 7 invited; owner's requests all
-  autopilot-invited, none public). Same behaviour in build 16, so not a
+- **Checked:** read through the database API as the test vendor (row-level
+  security applies): 7 requests visible, all invited to it; the owner's 7
+  requests were all autopilot-invited, none public, so open-market and
+  dedicated-vendor visibility were not exercised. The app's vendor list
+  also filters client-side (`vendorMaintenance.api.ts:122-147`: public,
+  invited, dedicated, selected). Same behaviour in build 16, so not a
   regression.
 - **Decision (user, 7 Dec):** owner choice + smarter autopilot; ship build
   19 now, this in build 20:
   - [ ] Owner setting "Autopilot routing" on/off; off = the owner picks
-        specific vendors, dedicated vendors or the open market
+        specific vendors, dedicated vendors or the open market. Checked
+        inside `routeUnroutedJobs`: autopilot also runs from cron, so
+        dropping the client call alone would not stop routing
   - [ ] "Invite another vendor" on a request until a quote is accepted
   - [ ] Autopilot picks by service area, then verified badge, then rating
         (not the first 8 rows)
   - [ ] Lifecycle 07e: owner picks one vendor → only that vendor sees it
-        (database check with a second, uninvited vendor account) → quote →
-        PO; plus the autopilot and open-market paths
+        (row-level security check with a second, uninvited vendor account)
+        → quote → PO; plus the autopilot, dedicated and open-market paths
 - Related design (rate card, proof, verified badge): the Vendor Quoting &
   Verification design doc.
 
