@@ -71,12 +71,15 @@ fi
 # Full chain. The viewing must have happened before the tenant can apply
 # (CT7-032), so 02a is followed by moving it into the past and 02d.
 # db-rules-* check that the DATABASE refuses what the app only hides
-# (CT7-019/030/032), at the point in the chain where each rule applies.
+# (CT7-019/030/032), at the point in the chain where each rule applies;
+# db-application-lease-signed checks the application follows the signed
+# lease (CT7-086).
 [[ $# -eq 0 ]] && set -- lifecycle-01-search-property lifecycle-02a-viewing-approve \
   script:scripts/e2e/db-rules-viewing-open.mjs \
   script:scripts/e2e/viewing-happened.mjs lifecycle-02d-viewing-complete \
   lifecycle-03a-application-submit script:scripts/e2e/db-rules-deposit-unpaid.mjs \
   lifecycle-04-holding-deposit lifecycle-05-lease-create-sign \
+  script:scripts/e2e/db-application-lease-signed.mjs \
   lifecycle-06-inspection lifecycle-07-inspection-issue-maintenance lifecycle-07b-issue-vendor-quote \
   lifecycle-07c-send-po lifecycle-07d-work-closure-verification lifecycle-08-occupied
 PASS=(); FAIL=()

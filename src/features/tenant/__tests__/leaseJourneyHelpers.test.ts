@@ -24,16 +24,17 @@ import {
 // ─── buildApplicationEvents ─────────────────────────────────────────────────
 
 describe('buildApplicationEvents', () => {
-  const makeApp = (overrides: Partial<ApplicationRow> = {}): ApplicationRow => ({
-    id: 'app-1',
-    status: 'pending',
-    created_at: '2026-06-01T00:00:00Z',
-    updated_at: '2026-06-01T00:00:00Z',
-    tenant_id: 't1',
-    property_id: 'p1',
-    owner_id: 'o1',
-    ...overrides,
-  } as ApplicationRow);
+  const makeApp = (overrides: Partial<ApplicationRow> = {}): ApplicationRow =>
+    ({
+      id: 'app-1',
+      status: 'pending',
+      created_at: '2026-06-01T00:00:00Z',
+      updated_at: '2026-06-01T00:00:00Z',
+      tenant_id: 't1',
+      property_id: 'p1',
+      owner_id: 'o1',
+      ...overrides,
+    }) as ApplicationRow;
 
   it('returns empty array when no applications', () => {
     expect(buildApplicationEvents([])).toEqual([]);
@@ -54,6 +55,13 @@ describe('buildApplicationEvents', () => {
     expect(events[0].type).toBe('application_submitted');
     expect(events[1].type).toBe('application_approved');
     expect(events[1].status).toBe('completed');
+  });
+
+  // CT7-086: both signatures now move the application to 'lease_signed'; the
+  // approval must stay on the timeline at every lease stage
+  it.each(['lease_offered', 'lease_signed'])('keeps the approved event at %s', (status) => {
+    const events = buildApplicationEvents([makeApp({ status })]);
+    expect(events.map((e) => e.type)).toEqual(['application_submitted', 'application_approved']);
   });
 });
 
@@ -239,9 +247,7 @@ describe('buildLeaseSigningEvents', () => {
   });
 
   it('adds owner signed event and pending tenant event', () => {
-    const events = buildLeaseSigningEvents(
-      makeLease({ owner_signed_at: '2026-06-10T00:00:00Z' })
-    );
+    const events = buildLeaseSigningEvents(makeLease({ owner_signed_at: '2026-06-10T00:00:00Z' }));
     expect(events).toHaveLength(2);
     expect(events[0].type).toBe('lease_signed_owner');
     expect(events[1].type).toBe('lease_signed_tenant');
@@ -300,9 +306,7 @@ describe('buildInspectionEvents', () => {
   });
 
   it('marks scheduled inspections as pending', () => {
-    const events = buildInspectionEvents([
-      makeInsp({ status: 'scheduled', completed_date: null }),
-    ]);
+    const events = buildInspectionEvents([makeInsp({ status: 'scheduled', completed_date: null })]);
     expect(events[0].type).toBe('inspection_scheduled');
     expect(events[0].status).toBe('pending');
   });
