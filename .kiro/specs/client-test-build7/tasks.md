@@ -2033,6 +2033,41 @@ phone gate runs at 420, native density is checked by hand.
       default, overridable, plain buttons unchanged; fails without the fix)
 - [ ] Gate on build 19
 
+## CT7-086 🟠 After both parties sign, the tenant is still told to sign the lease (tenant, owner) — fix ready (build 20)
+
+- **Found:** 8 Dec, build 19 on the Samsung at its own density: My
+  Applications showed "Lease Offered — Your landlord has sent you a lease to
+  sign" for the Dolphin lease, active and signed by both since 5 Dec. In the
+  database the lease is `active`, its application `lease_offered`.
+- **Cause:** nothing ever set `rental_applications.status = 'lease_signed'`;
+  signing activates the lease and rents the property only. Visible since
+  CT7-081 (build 18) lists lease stages. No flow opened My Applications after
+  signing, so the gate missed it.
+- **Fix (#306):** a database trigger moves the application to `lease_signed`
+  once both signatures are recorded, plus a backfill; app screens that only
+  knew `approved` / `lease_offered` accept `lease_signed` (owner's View
+  Lease, Lease Journey, property page label, tenant Application Details,
+  which also showed raw `LEASE_OFFERED`); the fixture reset clears it; the
+  chain checks the application after lifecycle-05.
+- **Order:** the migration goes live only when build 20 is handed over (user
+  OK, 8 Dec), after a rolled-back dry run that performs a real second
+  signature and confirms the live status CHECK accepts `lease_signed`.
+- [x] Regression tests (migration shape fails 6/6 without it; app tests fail
+      5 without the app change; Jest 1160/1160)
+- [ ] Live CHECK constraint confirmed; dry run; applied at handover; re-checked
+- [ ] Gate on build 20
+
+## CT7-085 🟢 Owner "Approve (deposit required)" runs up to the button edge (owner) — fix ready (build 20)
+
+- **Found:** 7 Dec, build 19 on the Samsung at its own density (480): the
+  three action buttons on Application Details had no side padding, so the
+  wrapped "required)" touched the right edge (not cut off).
+- **Fix (#305):** 8 dp side padding; the Approve and Request Deposit labels
+  shrink to fit (3 and 2 lines, minimum 70%) rather than touch the edge or
+  break mid-word.
+- [x] Regression test (`OwnerApplicationActionIcons.test.tsx`; fails without)
+- [ ] Screenshot at the Samsung's own density on build 20
+
 ## CT7-084 🟠 Owners can't choose the vendor: autopilot routes every job first (owner, vendor) — open (build 20)
 
 - **Found:** 7 Dec, answering "does owner-assigns-a-vendor work end to end?".
