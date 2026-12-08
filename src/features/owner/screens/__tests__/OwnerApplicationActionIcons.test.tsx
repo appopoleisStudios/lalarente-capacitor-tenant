@@ -102,4 +102,8 @@ it('owner action buttons keep side padding; the locked approve label shrinks to 
   const approve = screen.getByText('Approve (deposit required)');
   expect(approve.props.adjustsFontSizeToFit).toBe(true);
   expect(approve.props.numberOfLines).toBe(3);
+  // same narrow button: with the padding, "Deposit" must shrink rather than break
+  const deposit = screen.getByText('Request Deposit');
+  expect(deposit.props.adjustsFontSizeToFit).toBe(true);
+  expect(deposit.props.numberOfLines).toBe(2);
 });

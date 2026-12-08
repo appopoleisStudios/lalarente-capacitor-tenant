@@ -689,7 +689,15 @@ export default function OwnerApplicationDetailScreen() {
                   disabled={processing}
                 >
                   <Ionicons name="lock-closed" size={20} color="#FFF" />
-                  <Text style={styles.actionButtonText}>Request Deposit</Text>
+                  {/* CT7-085: with the side padding, "Deposit" must shrink, not break */}
+                  <Text
+                    style={styles.actionButtonText}
+                    numberOfLines={2}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.7}
+                  >
+                    Request Deposit
+                  </Text>
                 </TouchableOpacity>
               )}
               <TouchableOpacity
