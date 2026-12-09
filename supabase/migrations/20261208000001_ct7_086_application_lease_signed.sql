@@ -11,6 +11,16 @@
 -- rejected and other states are left alone. The guard trigger on
 -- rental_applications only checks moves to 'approved', so this passes.
 --
+-- Not covered: a lease INSERTed already signed by both parties (no app path
+-- does this; every path signs by UPDATE). The backfill below catches any
+-- such row present at apply time.
+--
+-- Dry run on production (9 Dec, rolled back): live status CHECK already
+-- allows 'lease_signed'; backfill moved the Dolphin application to
+-- 'lease_signed'; a real tenant second-signature UPDATE (role authenticated,
+-- RLS + signature guards active) moved it from 'lease_offered' to
+-- 'lease_signed'.
+--
 -- Rollback: drop trigger trg_sync_application_lease_signed on public.leases;
 --           drop function public.sync_application_lease_signed();
 -- (the backfill below only moves rows forward; it is not undone)
