@@ -240,11 +240,14 @@ appId: com.lalarente.app
       PROP_TITLE: "${LC_PROPERTY_TITLE}"
 - waitForAnimationToEnd:
     timeout: 1500
+# The deposit card sits below the tenant's documents; on the Samsung each
+# scroll step takes ~4.5 s, and with 20 documents listed 20 s ran out before
+# the card was reached (9 Dec). Long enough for a long document list.
 - scrollUntilVisible:
     element:
       id: "owner-application-deposit-claimed"
     direction: DOWN
-    timeout: 20000
+    timeout: 60000
     visibilityPercentage: 60
     centerElement: true
 - tapOn:
@@ -392,7 +395,8 @@ appId: com.lalarente.app
     element:
       id: "owner-application-deposit-apply-to-lease"
     direction: DOWN
-    timeout: 20000
+    # below the document list, as for the claimed row above
+    timeout: 60000
     visibilityPercentage: 60
     centerElement: true
 - tapOn:
