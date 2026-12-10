@@ -84,10 +84,13 @@ appId: com.lalarente.app
     below: "Bedrooms"
 - inputText: "${P_BED}"
 - tapOn: "Bedrooms"
-# Bathrooms and Parking both show "1": Bathrooms is the first
+# Bathrooms and Parking both show "1" (and Bedrooms does too once it holds
+# 1): take the one in the Bathrooms column
 - tapOn:
     text: "1"
-    index: 0
+    below: "Bathrooms"
+    rightOf: "Bedrooms"
+    leftOf: "Parking"
 - inputText: "${P_BATH}"
 - tapOn: "Bathrooms"
 
