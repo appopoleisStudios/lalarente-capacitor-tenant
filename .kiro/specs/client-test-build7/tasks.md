@@ -2033,6 +2033,30 @@ phone gate runs at 420, native density is checked by hand.
       default, overridable, plain buttons unchanged; fails without the fix)
 - [ ] Gate on build 19
 
+## CT7-087 🟡 "Select Photos" opens nothing after Android rebuilds the app's screen (owner, tenant) — open (build 21)
+
+- **Found:** 10 Dec, re-adding properties after the data clean-up on the
+  Samsung (build 20 candidate): Add Property → Select Photos did nothing, no
+  picker and no message.
+- **Reproduced by hand:** with the app open, `wm density 420` (Android
+  rebuilds the app's screen in the same process) → Select Photos runs
+  (`expo-image-picker` logs its call) but no `PICK_IMAGES` activity starts.
+  After `am force-stop` and reopening, the picker opens. The same happens on
+  any change Android handles by rebuilding the screen: display size / screen
+  zoom, font size, resolution, split screen, language.
+- **Cause (likely):** `MainActivity`'s `configChanges` omit `density` and
+  `fontScale`, so the activity is recreated; the image picker stays tied to
+  the old one. Not a regression: `configChanges` and `expo-image-picker`
+  (~17.0.8) are unchanged since before build 19.
+- **Workaround:** close the app fully and reopen it.
+- **Test harness (#307):** the phone runner restarts the app after every
+  density change, so runs never start in this state and the phone's owner is
+  never left in it.
+- [ ] Build 21: check expo's issue tracker for the picker after activity
+      recreation (a patch upgrade may fix it) before adding `density|fontScale`
+      to `configChanges` via a config plugin; check the document picker
+      (ID / income upload) too; regression test
+
 ## CT7-086 🟠 After both parties sign, the tenant is still told to sign the lease (tenant, owner) — fix ready (build 20)
 
 - **Found:** 8 Dec, build 19 on the Samsung at its own density: My
@@ -2054,7 +2078,11 @@ phone gate runs at 420, native density is checked by hand.
   signature and confirms the live status CHECK accepts `lease_signed`.
 - [x] Regression tests (migration shape fails 6/6 without it; app tests fail
       5 without the app change; Jest 1160/1160)
-- [ ] Live CHECK constraint confirmed; dry run; applied at handover; re-checked
+- [x] Live CHECK constraint confirmed (already allows `lease_signed`); dry
+      run 9 Dec, rolled back: backfill moved the Dolphin application, a real
+      tenant second signature (RLS + signature guards) moved it from
+      `lease_offered` to `lease_signed`; nothing persisted
+- [ ] Applied at handover; re-checked
 - [ ] Gate on build 20
 
 ## CT7-085 🟢 Owner "Approve (deposit required)" runs up to the button edge (owner) — fix ready (build 20)
