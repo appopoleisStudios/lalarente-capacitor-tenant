@@ -21,10 +21,10 @@ const APPLY = process.argv.includes('--apply');
 const URL_ = env('SUPABASE_URL') || env('EXPO_PUBLIC_SUPABASE_URL');
 const KEY = env('SUPABASE_ANON_KEY') || env('EXPO_PUBLIC_SUPABASE_ANON_KEY');
 const PROPERTY_IDS = [
-  env('LC_PROPERTY_ID') || maestroEnv('LC_PROPERTY_ID') || '2ee8cfaf-f02d-491b-8947-6c49975f5732',
+  env('LC_PROPERTY_ID') || maestroEnv('LC_PROPERTY_ID') || 'c0e92ae5-da5e-4222-b8d3-ba623247cd1c',
   env('LC_BRANCH_PROPERTY_ID') ||
     maestroEnv('LC_BRANCH_PROPERTY_ID') ||
-    '53ac13a1-ad41-45da-a9ff-2c8b7083ad74',
+    '5191b733-ec6e-48cb-b297-bd9fdfbe7e17',
 ];
 const cred = (role) => ({
   email: env(`${role}_EMAIL`) || maestroEnv(`${role}_EMAIL`),

@@ -10,6 +10,9 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 set -a; source .maestro/.env; set +a
 DEVICE="${DEVICE:-emulator-5554}"
+# Fixture property (same default as run-lifecycle-e2e.sh); the owner sheets
+# guard opens its Property Taxes screen.
+: "${LC_PROPERTY_ID:=c0e92ae5-da5e-4222-b8d3-ba623247cd1c}"
 OUT=".maestro/android-guards-$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$OUT"
 # 3-button navigation: the tallest nav bar, so anything drawn under it fails.
@@ -130,6 +133,7 @@ run_guard() {
         --env TENANT_EMAIL="$TENANT_EMAIL" --env TENANT_PASSWORD="$TENANT_PASSWORD" \
         --env OWNER_EMAIL="$OWNER_EMAIL" --env OWNER_PASSWORD="$OWNER_PASSWORD" \
         --env VENDOR_EMAIL="${VENDOR_EMAIL:-}" --env VENDOR_PASSWORD="${VENDOR_PASSWORD:-}" \
+        --env LC_PROPERTY_ID="$LC_PROPERTY_ID" \
         ${extra[@]+"${extra[@]}"} > "$name.log" 2>&1 )
     status=$?
   fi

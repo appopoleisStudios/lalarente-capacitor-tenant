@@ -256,7 +256,7 @@ appId: com.lalarente.app
                 id: "owner-viewing-modal-cancel"
 
 # ── 5. Property taxes — Record Payment sheet (text inputs) ───────────────────
-- openLink: lalarenteapp://(owner)/properties/2ee8cfaf-f02d-491b-8947-6c49975f5732/taxes
+- openLink: lalarenteapp://(owner)/properties/${LC_PROPERTY_ID}/taxes
 - extendedWaitUntil:
     visible:
       id: "add-tax-payment"
