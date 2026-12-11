@@ -124,6 +124,28 @@ appId: com.lalarente.app
             - waitForAnimationToEnd:
                 timeout: 2000
 
+            # The Samsung keyboard can also commit a suggestion into the email
+            # field when focus moves on (seen on the phone, 11 Dec:
+            # "…@yahoo.como.como.cor", then "Incorrect email or password").
+            # Check it again with the keyboard closed.
+            - repeat:
+                times: 2
+                while:
+                  notVisible:
+                    id: "email-input"
+                    text: "${OWNER_EMAIL}"
+                commands:
+                  - tapOn:
+                      id: "email-input"
+                  - eraseText:
+                      charactersToErase: 80
+                  - inputText: ${OWNER_EMAIL}
+                  - tapOn:
+                      text: "Sign in to your account"
+                      optional: true
+                  - waitForAnimationToEnd:
+                      timeout: 2000
+
             - tapOn:
                 id: "sign-in-button"
 

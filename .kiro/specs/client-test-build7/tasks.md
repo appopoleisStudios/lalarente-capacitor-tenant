@@ -2001,6 +2001,22 @@ photos) — CT7-039; the full chain at the Samsung's own density (480) fails
 on flows written for a 420-density screen (checks without scrolling) — the
 phone gate runs at 420, native density is checked by hand.
 
+## Test-flow break: sign-in email garbled on the Samsung (2026-12-11) — tests only
+
+- **Seen:** clean-database runs on R9ZT40AB1XR, 10 and 11 Dec: "Incorrect
+  email or password" for the tenant. The failure screenshot shows the email
+  field holding "…@yahoo.como.como.cor". The Samsung keyboard committed
+  suggestions on top of Maestro's typing after the email check had passed,
+  when focus moved to the password field.
+- **Not an app bug:** the sign-in email field already has autocorrect and
+  spell-check off, the email keyboard and no auto-capitalisation.
+- **Fix (tests only):** `login-owner`, `login-tenant` and `login-vendor`
+  check the email again, with the keyboard closed, right before Sign In, and
+  retype it (up to 2 times) if it changed.
+- [x] Emulator: gate-smoke, ct7-067-role-switch, tenant-tabbar-guard,
+      vendor-tabbar-guard pass with the change (owner, tenant, vendor sign-in)
+- [ ] Phone: next full chain + guards run on the Samsung
+
 ## CT7-082 🟡 Requests sometimes stall or time out (tenant, owner) — open
 
 - **Seen:** three incidents on 3–4 Dec, on two devices:
