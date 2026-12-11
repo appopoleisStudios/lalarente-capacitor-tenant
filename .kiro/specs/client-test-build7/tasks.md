@@ -2044,8 +2044,10 @@ phone gate runs at 420, native density is checked by hand.
   top of the timeline, above the signatures. Before CT7-086 it showed the
   time the lease was sent, also wrong but close enough that the gate
   missed it.
-- **Fix:** date the step by `reviewed_at` (set when the owner approves),
-  falling back to `updated_at` when it's missing.
+- **Fix:** date the step by `approved_at` (set on approval by the
+  timestamps trigger, whichever path approves), falling back to
+  `reviewed_at`, then `updated_at`, for older rows. `reviewed_at` alone
+  isn't enough: it is set when review starts (SA, #309).
 - [x] Regression test (`leaseJourneyHelpers.test.ts`: fails without the fix)
 - [ ] Gate on build 20 rev 1 (lifecycle-05 checks the step on the device)
 

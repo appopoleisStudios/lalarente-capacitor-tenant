@@ -125,7 +125,7 @@ export async function fetchApplications(
 ): Promise<ApplicationRow[]> {
   const { data } = await supabase
     .from('rental_applications')
-    .select('id, status, created_at, updated_at, reviewed_at')
+    .select('id, status, created_at, updated_at, reviewed_at, approved_at')
     .eq('tenant_id', userId)
     .eq('property_id', propertyId)
     .order('created_at', { ascending: false })
@@ -216,8 +216,10 @@ export function buildApplicationEvents(apps: ApplicationRow[]): TimelineEvent[] 
       title: 'Application Approved',
       subtitle: 'Landlord approved your application',
       // updated_at moves on every later status change (lease sent, lease
-      // signed), so it isn't the approval time (CT7-088)
-      date: safeDate(app.reviewed_at ?? app.updated_at),
+      // signed), so it isn't the approval time (CT7-088). approved_at is set
+      // on approval by the timestamps trigger; reviewed_at can be the start
+      // of review, so it's only a fallback for older rows.
+      date: safeDate(app.approved_at ?? app.reviewed_at ?? app.updated_at),
       status: 'completed',
     });
   }
