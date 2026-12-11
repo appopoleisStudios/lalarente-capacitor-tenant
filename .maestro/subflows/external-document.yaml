@@ -1,0 +1,60 @@
+# A document the app opens outside itself (lease PDF, work order report).
+# Call right after the tap that opens it:
+#   - runFlow:
+#       file: ../subflows/external-document.yaml
+#       env:
+#         SOURCE_ID: "owner-lease-view-document"  # the button that opened it
+#         BROWSER_TEXT: "(Download file or open it\\?|.*\\.pdf.*)"
+#         SHOT: "lc05-owner-lease-document"
+# The app's screen must be gone (the document was handed off). Chrome on a
+# fresh emulator shows its welcome screen first (3 Dec). On Samsung phones
+# with no default browser it opens in Samsung Internet, which asks "Download
+# file or open it?" for a PDF; while that prompt is up Maestro's screenshot
+# returns null and the flow fails (6–7 Dec; an image it simply shows, and that
+# captures fine). In Samsung Internet BROWSER_TEXT must show, the prompt is
+# dismissed and no screenshot is taken. Elsewhere: screenshot.
+appId: com.lalarente.app
+---
+- runFlow:
+    when:
+      visible: "Use without an account"
+    commands:
+      - tapOn: "Use without an account"
+      - waitForAnimationToEnd:
+          timeout: 3000
+      - runFlow:
+          when:
+            visible: "No thanks"
+          commands:
+            - tapOn: "No thanks"
+# SOURCE_ID "" = don't require the hand-off (a report link that may not exist
+# yet)
+- runFlow:
+    when:
+      true: ${SOURCE_ID != ''}
+    commands:
+      - assertNotVisible:
+          id: "${SOURCE_ID}"
+- runFlow:
+    when:
+      visible:
+        id: "com\\.sec\\.android\\.app\\.sbrowser:id/.*"
+    commands:
+      - extendedWaitUntil:
+          visible: "${BROWSER_TEXT}"
+          timeout: 15000
+      - runFlow:
+          when:
+            visible: "Download file or open it\\?"
+          commands:
+            - pressKey: back
+            - waitForAnimationToEnd:
+                timeout: 1500
+- runFlow:
+    when:
+      notVisible:
+        id: "com\\.sec\\.android\\.app\\.sbrowser:id/.*"
+    commands:
+      - takeScreenshot: "${SHOT}"
+- waitForAnimationToEnd:
+    timeout: 1500
