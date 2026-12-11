@@ -2033,6 +2033,22 @@ phone gate runs at 420, native density is checked by hand.
       default, overridable, plain buttons unchanged; fails without the fix)
 - [ ] Gate on build 19
 
+## CT7-088 🟢 Lease Journey dates "Application Approved" at the last status change (tenant) — fix ready (build 20)
+
+- **Found:** 11 Dec, build 20 rev 0 gate on the Samsung, first run with
+  CT7-086 live: lifecycle-05 could not find "Application Approved" below
+  "Application Submitted" on the tenant's Lease Journey.
+- **Cause:** the step was dated by `rental_applications.updated_at`, which
+  moves on every status change. Once the lease is signed (CT7-086) the
+  approval showed the signing time (11:41 instead of 11:26) and sat at the
+  top of the timeline, above the signatures. Before CT7-086 it showed the
+  time the lease was sent, also wrong but close enough that the gate
+  missed it.
+- **Fix:** date the step by `reviewed_at` (set when the owner approves),
+  falling back to `updated_at` when it's missing.
+- [x] Regression test (`leaseJourneyHelpers.test.ts`: fails without the fix)
+- [ ] Gate on build 20 rev 1 (lifecycle-05 checks the step on the device)
+
 ## CT7-087 🟡 "Select Photos" opens nothing after Android rebuilds the app's screen (owner, tenant) — open (build 21)
 
 - **Found:** 10 Dec, re-adding properties after the data clean-up on the
