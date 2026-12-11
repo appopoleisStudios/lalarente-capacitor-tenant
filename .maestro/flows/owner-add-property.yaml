@@ -1,0 +1,138 @@
+# Owner adds a property through Add Property (as a new owner would): title,
+# one listing photo, address, type, rooms, rent and deposit; Create Property
+# saves it and the new listing shows under Properties.
+# Also used after a data clean-up to recreate the lifecycle fixtures.
+# Env: OWNER creds; P_TITLE, P_ADDRESS, P_CITY, P_PROVINCE, P_POSTAL,
+#      P_TYPE (apartment|house|townhouse|cottage|room), P_BED, P_BATH,
+#      P_RENT, P_DEPOSIT
+# Photos: on Android picks a tile dated 2030 (the runner's test copies), never
+# the phone owner's own pictures.
+appId: com.lalarente.app
+---
+- runFlow: ../subflows/login-owner.yaml
+- openLink: lalarenteapp://(owner)/add-property
+- extendedWaitUntil:
+    visible: "Add Property"
+    timeout: 25000
+
+# ── title ─────────────────────────────────────────────────────────────────
+- tapOn: "e.g., Rosebank Lofts 2B"
+- inputText: "${P_TITLE}"
+- tapOn: "Title \\*"
+
+# ── one listing photo ─────────────────────────────────────────────────────
+- tapOn: "Select Photos"
+- extendedWaitUntil:
+    visible: "Photo taken on.*2030.*"
+    timeout: 15000
+- tapOn:
+    text: "Photo taken on.*2030.*"
+    index: 0
+- waitForAnimationToEnd:
+    timeout: 800
+- tapOn:
+    text: "(Done|Add|Select)"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertVisible:
+    id: "owner-add-property-photo-remove"
+
+# ── address (typed; the Google search itself is covered by ct7-027) ───────
+- scrollUntilVisible:
+    element:
+      text: "e.g., 12 Main Street, Rosebank"
+    direction: DOWN
+    timeout: 20000
+    centerElement: true
+- tapOn: "e.g., 12 Main Street, Rosebank"
+- inputText: "${P_ADDRESS}"
+- tapOn: "Street Address \\*"
+- tapOn: "e.g., Johannesburg"
+- inputText: "${P_CITY}"
+- tapOn: "City \\*"
+- tapOn: "2196"
+- inputText: "${P_POSTAL}"
+- tapOn: "Postal Code"
+- scrollUntilVisible:
+    element:
+      text: "e.g., Gauteng"
+    direction: DOWN
+    timeout: 20000
+    centerElement: true
+- tapOn: "e.g., Gauteng"
+- inputText: "${P_PROVINCE}"
+- tapOn: "Province \\*"
+
+# ── type and rooms ────────────────────────────────────────────────────────
+- scrollUntilVisible:
+    element:
+      id: "property-type-chip-${P_TYPE}"
+    direction: DOWN
+    timeout: 20000
+    centerElement: true
+- tapOn:
+    id: "property-type-chip-${P_TYPE}"
+- scrollUntilVisible:
+    element:
+      text: "Bedrooms"
+    direction: DOWN
+    timeout: 20000
+    centerElement: true
+- tapOn:
+    text: "2"
+    below: "Bedrooms"
+- inputText: "${P_BED}"
+- tapOn: "Bedrooms"
+# Bathrooms and Parking both show "1" (and Bedrooms does too once it holds
+# 1): take the one in the Bathrooms column
+- tapOn:
+    text: "1"
+    below: "Bathrooms"
+    rightOf: "Bedrooms"
+    leftOf: "Parking"
+- inputText: "${P_BATH}"
+- tapOn: "Bathrooms"
+
+# ── rent and deposit (both show "12,500"; deposit first, while both show it) ─
+- scrollUntilVisible:
+    element:
+      text: "Rent \\(R\\) \\*"
+    direction: DOWN
+    timeout: 20000
+    centerElement: true
+- tapOn:
+    text: "12,500"
+    index: 1
+- inputText: "${P_DEPOSIT}"
+- tapOn: "Deposit \\(R\\)"
+- tapOn:
+    text: "12,500"
+    index: 0
+- inputText: "${P_RENT}"
+- tapOn: "Rent \\(R\\) \\*"
+
+# ── save ──────────────────────────────────────────────────────────────────
+- scrollUntilVisible:
+    element:
+      text: "Create Property"
+    direction: DOWN
+    timeout: 20000
+    centerElement: true
+- takeScreenshot: add-property-filled
+- tapOn: "Create Property"
+- extendedWaitUntil:
+    visible: "Property created successfully!"
+    timeout: 60000
+- tapOn: "OK"
+
+# ── the listing shows under Properties ────────────────────────────────────
+- openLink: lalarenteapp://(owner)/properties
+- extendedWaitUntil:
+    visible: ".*${P_TITLE}.*"
+    timeout: 25000
+- takeScreenshot: add-property-listed
+- openLink: lalarenteapp://(owner)/
+- waitForAnimationToEnd:
+    timeout: 2000
+- runFlow: ../subflows/sign-out-owner.yaml

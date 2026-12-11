@@ -487,10 +487,20 @@ appId: com.lalarente.app
     text: "Report Issue"
 - waitForAnimationToEnd:
     timeout: 1500
+# Priority sits just under Description; on the Samsung phone one swipe can
+# fling past it (clean-database run, 10 Dec), so scroll back up if it did.
 - scrollUntilVisible:
     element:
       id: "maintenance-priority-low"
     direction: DOWN
+    timeout: 20000
+    visibilityPercentage: 60
+    centerElement: true
+    optional: true
+- scrollUntilVisible:
+    element:
+      id: "maintenance-priority-low"
+    direction: UP
     timeout: 20000
     visibilityPercentage: 60
     centerElement: true
