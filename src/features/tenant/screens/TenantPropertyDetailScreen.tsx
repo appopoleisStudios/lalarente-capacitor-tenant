@@ -717,7 +717,9 @@ export default function TenantPropertyDetailScreen() {
                         ? 'Already Approved'
                         : applicationStatus === 'lease_offered'
                           ? 'Lease Offered'
-                          : 'Application Pending'
+                          : applicationStatus === 'lease_signed'
+                            ? 'Lease Signed'
+                            : 'Application Pending'
                     : !gate.canApply
                       ? 'Apply After Viewing'
                       : 'Apply Now'}

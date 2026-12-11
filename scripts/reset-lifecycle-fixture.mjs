@@ -36,7 +36,7 @@ const RESETS = [
   ['viewing_requests', ['pending', 'approved'], 'cancelled', 'tenant'],
   [
     'rental_applications',
-    ['submitted', 'under_review', 'pending_verification', 'approved', 'lease_offered'],
+    ['submitted', 'under_review', 'pending_verification', 'approved', 'lease_offered', 'lease_signed'],
     'withdrawn',
     'tenant',
   ],

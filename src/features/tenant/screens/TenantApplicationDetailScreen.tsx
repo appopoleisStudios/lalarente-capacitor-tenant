@@ -16,6 +16,12 @@ import { applicationsApi, ApplicationWithRelations } from '../../properties/api/
 import { formatDate } from '../../../shared/utils/format';
 const RSA = { green: '#007A4D', blue: '#002395' };
 
+const STATUS_LABELS: Record<string, string> = {
+  under_review: 'Under review',
+  lease_offered: 'Lease offered',
+  lease_signed: 'Lease signed',
+};
+
 export default function TenantApplicationDetailScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -105,6 +111,8 @@ export default function TenantApplicationDetailScreen() {
       case 'under_review':
         return '#FF9800';
       case 'approved':
+      case 'lease_offered':
+      case 'lease_signed':
         return '#4CAF50';
       case 'rejected':
         return '#F44336';
@@ -136,7 +144,10 @@ export default function TenantApplicationDetailScreen() {
         <ScrollView style={styles.scrollView}>
           {/* Status Banner */}
           <View style={[styles.statusBanner, { backgroundColor: getStatusColor() }]}>
-            <Text style={styles.statusText}>{application.status.toUpperCase()}</Text>
+            <Text style={styles.statusText}>
+              {/* CT7-086: lease stages showed as LEASE_OFFERED / LEASE_SIGNED */}
+              {(STATUS_LABELS[application.status] ?? application.status).toUpperCase()}
+            </Text>
           </View>
 
           {/* Property Info */}
@@ -215,6 +226,10 @@ export default function TenantApplicationDetailScreen() {
                   'The owner is currently reviewing your application.'}
                 {application.status === 'approved' &&
                   'Congratulations! Your application has been approved. The owner will contact you soon to proceed with the lease.'}
+                {application.status === 'lease_offered' &&
+                  'Your landlord has sent you a lease to sign. Open it from Sign Lease Now on your home screen.'}
+                {application.status === 'lease_signed' &&
+                  'You and your landlord have both signed the lease. Find it under My Lease.'}
                 {application.status === 'rejected' &&
                   'Unfortunately, your application was not accepted. You can apply for other properties or reapply for this property after 3 months.'}
               </Text>

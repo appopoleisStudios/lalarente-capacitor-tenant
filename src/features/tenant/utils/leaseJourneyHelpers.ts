@@ -206,9 +206,10 @@ export function buildApplicationEvents(apps: ApplicationRow[]): TimelineEvent[] 
     status: 'completed',
   });
 
-  // Sending the lease moves the application on to 'lease_offered'; it was
-  // still approved first, so keep the step on the timeline.
-  if (app.status === 'approved' || app.status === 'lease_offered') {
+  // Sending the lease moves the application on to 'lease_offered', and both
+  // signatures to 'lease_signed' (CT7-086); it was still approved first, so
+  // keep the step on the timeline.
+  if (['approved', 'lease_offered', 'lease_signed'].includes(app.status)) {
     events.push({
       id: `app-approved-${app.id}`,
       type: 'application_approved',

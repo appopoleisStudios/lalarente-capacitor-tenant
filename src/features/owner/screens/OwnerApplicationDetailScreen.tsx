@@ -743,7 +743,8 @@ export default function OwnerApplicationDetailScreen() {
                 <Text style={styles.actionButtonText}>Create Lease</Text>
               </TouchableOpacity>
             </View>
-          ) : hasLease && ['approved', 'lease_offered'].includes(application.status) ? (
+          ) : hasLease &&
+            ['approved', 'lease_offered', 'lease_signed'].includes(application.status) ? (
             <View style={styles.actionBar}>
               <TouchableOpacity
                 testID="owner-application-view-lease"
