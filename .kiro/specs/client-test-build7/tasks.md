@@ -2033,6 +2033,108 @@ phone gate runs at 420, native density is checked by hand.
       default, overridable, plain buttons unchanged; fails without the fix)
 - [ ] Gate on build 19
 
+## CT7-087 🟡 "Select Photos" opens nothing after Android rebuilds the app's screen (owner, tenant) — open (build 21)
+
+- **Found:** 10 Dec, re-adding properties after the data clean-up on the
+  Samsung (build 20 candidate): Add Property → Select Photos did nothing, no
+  picker and no message.
+- **Reproduced by hand:** with the app open, `wm density 420` (Android
+  rebuilds the app's screen in the same process) → Select Photos runs
+  (`expo-image-picker` logs its call) but no `PICK_IMAGES` activity starts.
+  After `am force-stop` and reopening, the picker opens. The same happens on
+  any change Android handles by rebuilding the screen: display size / screen
+  zoom, font size, resolution, split screen, language.
+- **Cause (likely):** `MainActivity`'s `configChanges` omit `density` and
+  `fontScale`, so the activity is recreated; the image picker stays tied to
+  the old one. Not a regression: `configChanges` and `expo-image-picker`
+  (~17.0.8) are unchanged since before build 19.
+- **Workaround:** close the app fully and reopen it.
+- **Test harness (#307):** the phone runner restarts the app after every
+  density change, so runs never start in this state and the phone's owner is
+  never left in it.
+- [ ] Build 21: check expo's issue tracker for the picker after activity
+      recreation (a patch upgrade may fix it) before adding `density|fontScale`
+      to `configChanges` via a config plugin; check the document picker
+      (ID / income upload) too; regression test
+
+## CT7-086 🟠 After both parties sign, the tenant is still told to sign the lease (tenant, owner) — fix ready (build 20)
+
+- **Found:** 8 Dec, build 19 on the Samsung at its own density: My
+  Applications showed "Lease Offered — Your landlord has sent you a lease to
+  sign" for the Dolphin lease, active and signed by both since 5 Dec. In the
+  database the lease is `active`, its application `lease_offered`.
+- **Cause:** nothing ever set `rental_applications.status = 'lease_signed'`;
+  signing activates the lease and rents the property only. Visible since
+  CT7-081 (build 18) lists lease stages. No flow opened My Applications after
+  signing, so the gate missed it.
+- **Fix (#306):** a database trigger moves the application to `lease_signed`
+  once both signatures are recorded, plus a backfill; app screens that only
+  knew `approved` / `lease_offered` accept `lease_signed` (owner's View
+  Lease, Lease Journey, property page label, tenant Application Details,
+  which also showed raw `LEASE_OFFERED`); the fixture reset clears it; the
+  chain checks the application after lifecycle-05.
+- **Order:** the migration goes live only when build 20 is handed over (user
+  OK, 8 Dec), after a rolled-back dry run that performs a real second
+  signature and confirms the live status CHECK accepts `lease_signed`.
+- [x] Regression tests (migration shape fails 6/6 without it; app tests fail
+      5 without the app change; Jest 1160/1160)
+- [x] Live CHECK constraint confirmed (already allows `lease_signed`); dry
+      run 9 Dec, rolled back: backfill moved the Dolphin application, a real
+      tenant second signature (RLS + signature guards) moved it from
+      `lease_offered` to `lease_signed`; nothing persisted
+- [ ] Applied at handover; re-checked
+- [ ] Gate on build 20
+
+## CT7-085 🟢 Owner "Approve (deposit required)" runs up to the button edge (owner) — fix ready (build 20)
+
+- **Found:** 7 Dec, build 19 on the Samsung at its own density (480): the
+  three action buttons on Application Details had no side padding, so the
+  wrapped "required)" touched the right edge (not cut off).
+- **Fix (#305):** 8 dp side padding; the Approve and Request Deposit labels
+  shrink to fit (3 and 2 lines, minimum 70%) rather than touch the edge or
+  break mid-word.
+- [x] Regression test (`OwnerApplicationActionIcons.test.tsx`; fails without)
+- [ ] Screenshot at the Samsung's own density on build 20
+
+## CT7-084 🟠 Owners can't choose the vendor: autopilot routes every job first (owner, vendor) — open (build 20)
+
+- **Found:** 7 Dec, answering "does owner-assigns-a-vendor work end to end?".
+  It is not reachable, and the gate never ran it.
+- **How it works today:** creating a request calls the `owner-autopilot`
+  function at once (`maintenanceRequests.api.ts:196`). It invites the
+  property's dedicated vendors, else any 8 vendors offering the category
+  (`resolveVendors`: `.limit(8)` with no order, so arbitrary; no service
+  area, rating or verification), and goes to the open market only when
+  neither finds anyone (including a request with no category and no
+  dedicated vendor). The
+  owner's "Push to Vendors" (Select Specific Vendors / Open Market) shows only
+  while `acknowledged_at` is set and `vendor_routed_at` is not
+  (`canPushToVendors`); autopilot sets both at once, so practically never;
+  "Assign Vendor" shows only for `awaiting_owner_dispatch`. There is no way
+  to turn autopilot off. Lifecycle 07 skipped all three owner routing
+  blocks on the 6 Dec emulator and 7 Dec Samsung runs.
+- **Checked:** read through the database API as the test vendor (row-level
+  security applies): 7 requests visible, all invited to it; the owner's 7
+  requests were all autopilot-invited, none public, so open-market and
+  dedicated-vendor visibility were not exercised. The app's vendor list
+  also filters client-side (`vendorMaintenance.api.ts:122-147`: public,
+  invited, dedicated, selected). Same behaviour in build 16, so not a
+  regression.
+- **Decision (user, 7 Dec):** owner choice + smarter autopilot; ship build
+  19 now, this in build 20:
+  - [ ] Owner setting "Autopilot routing" on/off; off = the owner picks
+        specific vendors, dedicated vendors or the open market. Checked
+        inside `routeUnroutedJobs`: autopilot also runs from cron, so
+        dropping the client call alone would not stop routing
+  - [ ] "Invite another vendor" on a request until a quote is accepted
+  - [ ] Autopilot picks by service area, then verified badge, then rating
+        (not the first 8 rows)
+  - [ ] Lifecycle 07e: owner picks one vendor → only that vendor sees it
+        (row-level security check with a second, uninvited vendor account)
+        → quote → PO; plus the autopilot, dedicated and open-market paths
+- Related design (rate card, proof, verified badge): the Vendor Quoting &
+  Verification design doc.
+
 ## CT7-081 🟠 Application vanishes from the tenant's My Applications once a lease is offered (tenant, owner) — fixed (build 18)
 
 - **Found:** 2026-12-04, gate runs on the Samsung and the emulator: "My
