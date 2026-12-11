@@ -100,9 +100,10 @@ appId: com.lalarente.app
 - eraseText
 - inputText: ${VENDOR_PASSWORD}
 
+# Close the keyboard (required: the email check below must see the field
+# after focus has left it)
 - tapOn:
     text: "Sign in to your account"
-    optional: true
 - waitForAnimationToEnd:
     timeout: 2000
 
@@ -123,9 +124,12 @@ appId: com.lalarente.app
       - inputText: ${VENDOR_EMAIL}
       - tapOn:
           text: "Sign in to your account"
-          optional: true
       - waitForAnimationToEnd:
           timeout: 2000
+# Never submit a wrong email: fail here if two retypes didn't fix it
+- assertVisible:
+    id: "email-input"
+    text: "${output.emailRe}"
 
 - tapOn:
     id: "sign-in-button"

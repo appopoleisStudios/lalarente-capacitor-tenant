@@ -2011,8 +2011,10 @@ phone gate runs at 420, native density is checked by hand.
 - **Not an app bug:** the sign-in email field already has autocorrect and
   spell-check off, the email keyboard and no auto-capitalisation.
 - **Fix (tests only):** `login-owner`, `login-tenant` and `login-vendor`
-  check the email again, with the keyboard closed, right before Sign In, and
-  retype it (up to 2 times) if it changed.
+  close the keyboard (a required step), check the email again right before
+  Sign In and retype it (up to 2 times) if it changed. Then they assert the
+  field holds exactly the email, so a wrong email is never submitted. The
+  check escapes "." and "+" (Maestro text checks are regexes).
 - [x] Emulator: gate-smoke, ct7-067-role-switch, tenant-tabbar-guard,
       vendor-tabbar-guard pass with the change (owner, tenant, vendor sign-in)
 - [ ] Phone: next full chain + guards run on the Samsung
