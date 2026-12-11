@@ -71,6 +71,8 @@ appId: com.lalarente.app
                 timeout: 30000
 
 # Fill credentials (cold or warm)
+# Text checks are regexes: escape "." and "+" so the email must match exactly.
+- evalScript: ${output.emailRe = TENANT_EMAIL.split('.').join('\\.').split('+').join('\\+')}
 - tapOn:
     id: "email-input"
 - eraseText
@@ -82,7 +84,7 @@ appId: com.lalarente.app
     while:
       notVisible:
         id: "email-input"
-        text: "${TENANT_EMAIL}"
+        text: "${output.emailRe}"
     commands:
       - tapOn:
           id: "email-input"
@@ -117,7 +119,7 @@ appId: com.lalarente.app
     while:
       notVisible:
         id: "email-input"
-        text: "${TENANT_EMAIL}"
+        text: "${output.emailRe}"
     commands:
       - tapOn:
           id: "email-input"
