@@ -2033,6 +2033,26 @@ phone gate runs at 420, native density is checked by hand.
       default, overridable, plain buttons unchanged; fails without the fix)
 - [ ] Gate on build 19
 
+## Test-flow break: lifecycle-05 scrolls to a header button (2026-12-12) — tests only
+
+- **Seen:** build 20 rev 1 gate, emulator rerun: lifecycle-05 failed on
+  `scrollUntilVisible` for `tenant-journey-open-lease` although the
+  screenshot and Maestro's log show the button 100% visible on every try.
+- **Not an app bug:** the button is in the Lease Journey's fixed header,
+  outside the scroll view, so `centerElement: true` can never centre it.
+  The scroll also runs UP with the timeline already at the top, which on
+  this screen pulls to refresh (`RefreshControl`), so each swipe changes
+  the screen and Maestro keeps going until its 20 s timeout. Why earlier
+  runs passed is not known (likely the refresh timing).
+- **Fix (tests only):** wait for the button with `extendedWaitUntil`
+  instead.
+- **Other `centerElement` steps on fixed controls (SA, #310):** about 50,
+  e.g. `tenant-apply-next`, `owner-application-approve`,
+  `vendor-selection-open-market` (not in a scroll view). They have passed
+  on every gate run so far; leave them unless one fails, then apply the
+  same fix.
+- [ ] Emulator: lifecycle chain on build 20 rev 1
+
 ## CT7-088 🟢 Lease Journey dates "Application Approved" at the last status change (tenant) — fix ready (build 20)
 
 - **Found:** 11 Dec, build 20 rev 0 gate on the Samsung, first run with
