@@ -63,6 +63,41 @@ describe('buildApplicationEvents', () => {
     const events = buildApplicationEvents([makeApp({ status })]);
     expect(events.map((e) => e.type)).toEqual(['application_submitted', 'application_approved']);
   });
+
+  // CT7-088: signing the lease bumps updated_at; the approved step must keep
+  // the approval time, or it jumps above the signatures on the timeline
+  it('dates the approved event at approved_at, not review start or the last status change', () => {
+    const events = buildApplicationEvents([
+      makeApp({
+        status: 'lease_signed',
+        reviewed_at: '2026-06-03T00:00:00Z',
+        approved_at: '2026-06-05T00:00:00Z',
+        updated_at: '2026-06-20T00:00:00Z',
+      }),
+    ]);
+    expect(events[1].date.toISOString()).toBe('2026-06-05T00:00:00.000Z');
+  });
+
+  it('falls back to reviewed_at, then updated_at, for older rows', () => {
+    const [, fromReviewed] = buildApplicationEvents([
+      makeApp({
+        status: 'approved',
+        approved_at: null,
+        reviewed_at: '2026-06-04T00:00:00Z',
+        updated_at: '2026-06-20T00:00:00Z',
+      }),
+    ]);
+    expect(fromReviewed.date.toISOString()).toBe('2026-06-04T00:00:00.000Z');
+    const [, fromUpdated] = buildApplicationEvents([
+      makeApp({
+        status: 'approved',
+        approved_at: null,
+        reviewed_at: null,
+        updated_at: '2026-06-05T00:00:00Z',
+      }),
+    ]);
+    expect(fromUpdated.date.toISOString()).toBe('2026-06-05T00:00:00.000Z');
+  });
 });
 
 // ─── buildDepositEvents ─────────────────────────────────────────────────────
