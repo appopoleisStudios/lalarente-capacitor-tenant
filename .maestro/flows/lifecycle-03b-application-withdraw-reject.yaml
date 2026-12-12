@@ -45,7 +45,7 @@ appId: com.lalarente.app
     direction: DOWN
     timeout: 20000
     visibilityPercentage: 60
-    centerElement: true
+    centerElement: false
 - tapOn:
     id: "tenant-property-view-application"
 - extendedWaitUntil:
@@ -60,7 +60,7 @@ appId: com.lalarente.app
     direction: DOWN
     timeout: 20000
     visibilityPercentage: 60
-    centerElement: true
+    centerElement: false
 - tapOn:
     id: "tenant-application-withdraw"
 - extendedWaitUntil:
@@ -136,7 +136,7 @@ appId: com.lalarente.app
     direction: DOWN
     timeout: 20000
     visibilityPercentage: 60
-    centerElement: true
+    centerElement: false
 - tapOn:
     id: "owner-application-reject"
 - extendedWaitUntil:

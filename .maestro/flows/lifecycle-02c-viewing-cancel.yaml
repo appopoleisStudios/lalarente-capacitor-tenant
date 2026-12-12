@@ -94,7 +94,7 @@ appId: com.lalarente.app
     direction: DOWN
     timeout: 20000
     visibilityPercentage: 60
-    centerElement: true
+    centerElement: false
 - tapOn:
     id: "tenant-viewing-detail-cancel"
 - extendedWaitUntil:
@@ -157,7 +157,7 @@ appId: com.lalarente.app
     direction: DOWN
     timeout: 20000
     visibilityPercentage: 60
-    centerElement: true
+    centerElement: false
 - tapOn:
     id: "owner-viewing-modal-confirm"
 - extendedWaitUntil:
@@ -179,7 +179,7 @@ appId: com.lalarente.app
     direction: DOWN
     timeout: 20000
     visibilityPercentage: 60
-    centerElement: true
+    centerElement: false
 - tapOn:
     id: "owner-viewing-detail-cancel-approved"
 - extendedWaitUntil:

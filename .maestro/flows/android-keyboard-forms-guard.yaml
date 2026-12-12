@@ -51,7 +51,7 @@ appId: com.lalarente.app
             id: "owner-application-request-deposit"
           direction: DOWN
           timeout: 10000
-          centerElement: true
+          centerElement: false
           optional: true
       - runFlow:
           when:

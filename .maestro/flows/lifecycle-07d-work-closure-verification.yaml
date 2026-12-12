@@ -40,7 +40,7 @@ appId: com.lalarente.app
     direction: DOWN
     timeout: 20000
     visibilityPercentage: 60
-    centerElement: true
+    centerElement: false
 - tapOn:
     id: "vendor-start-work"
 - extendedWaitUntil:
@@ -72,7 +72,7 @@ appId: com.lalarente.app
     direction: DOWN
     timeout: 20000
     visibilityPercentage: 60
-    centerElement: true
+    centerElement: false
 - tapOn:
     id: "vendor-daily-update"
 - extendedWaitUntil:
@@ -196,7 +196,7 @@ appId: com.lalarente.app
     direction: DOWN
     timeout: 20000
     visibilityPercentage: 60
-    centerElement: true
+    centerElement: false
 - tapOn:
     id: "vendor-request-closure"
 - extendedWaitUntil:
@@ -211,7 +211,7 @@ appId: com.lalarente.app
     direction: DOWN
     timeout: 20000
     visibilityPercentage: 60
-    centerElement: true
+    centerElement: false
 # Submit stays disabled until notes and a photo are added (no alert)
 - assertVisible:
     id: "closure-submit"
@@ -368,7 +368,7 @@ appId: com.lalarente.app
     direction: DOWN
     timeout: 20000
     visibilityPercentage: 60
-    centerElement: true
+    centerElement: false
 - tapOn:
     id: "closure-submit"
 - extendedWaitUntil:
@@ -478,7 +478,7 @@ appId: com.lalarente.app
     direction: DOWN
     timeout: 20000
     visibilityPercentage: 60
-    centerElement: true
+    centerElement: false
 - tapOn:
     id: "closure-reject-button"
 - extendedWaitUntil:
@@ -531,7 +531,7 @@ appId: com.lalarente.app
     direction: DOWN
     timeout: 20000
     visibilityPercentage: 60
-    centerElement: true
+    centerElement: false
 - tapOn:
     id: "closure-forward-button"
 - extendedWaitUntil:

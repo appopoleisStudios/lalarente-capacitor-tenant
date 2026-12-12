@@ -136,7 +136,7 @@ appId: com.lalarente.app
             id: "owner-application-create-lease"
           direction: DOWN
           timeout: 8000
-          centerElement: true
+          centerElement: false
           optional: true
       - runFlow:
           when:
