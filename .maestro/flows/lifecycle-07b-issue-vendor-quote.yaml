@@ -122,7 +122,7 @@ appId: com.lalarente.app
     direction: DOWN
     timeout: 20000
     visibilityPercentage: 60
-    centerElement: true
+    centerElement: false
 - tapOn:
     id: "quote-save-draft"
 - extendedWaitUntil:
@@ -138,7 +138,7 @@ appId: com.lalarente.app
     direction: UP
     timeout: 20000
     visibilityPercentage: 60
-    centerElement: true
+    centerElement: false
 - tapOn:
     id: "quote-back"
 - extendedWaitUntil:
@@ -165,7 +165,7 @@ appId: com.lalarente.app
     direction: DOWN
     timeout: 20000
     visibilityPercentage: 60
-    centerElement: true
+    centerElement: false
 - tapOn:
     id: "quote-submit"
 - extendedWaitUntil:
@@ -324,7 +324,7 @@ appId: com.lalarente.app
     direction: DOWN
     timeout: 20000
     visibilityPercentage: 60
-    centerElement: true
+    centerElement: false
 - tapOn:
     id: "owner-quote-reject"
 - extendedWaitUntil:

@@ -2039,19 +2039,21 @@ phone gate runs at 420, native density is checked by hand.
   `scrollUntilVisible` for `tenant-journey-open-lease` although the
   screenshot and Maestro's log show the button 100% visible on every try.
 - **Not an app bug:** the button is in the Lease Journey's fixed header,
-  outside the scroll view, so `centerElement: true` can never centre it.
-  The scroll also runs UP with the timeline already at the top, which on
-  this screen pulls to refresh (`RefreshControl`), so each swipe changes
-  the screen and Maestro keeps going until its 20 s timeout. Why earlier
-  runs passed is not known (likely the refresh timing).
-- **Fix (tests only):** wait for the button with `extendedWaitUntil`
+  outside the scroll view, so `centerElement: true` can never centre it
+  and Maestro keeps swiping until its 20 s timeout. Some runs pass anyway;
+  why is not known.
+- **Fix (tests only, #310):** wait for the button with `extendedWaitUntil`
   instead.
-- **Other `centerElement` steps on fixed controls (SA, #310):** about 50,
-  e.g. `tenant-apply-next`, `owner-application-approve`,
-  `vendor-selection-open-market` (not in a scroll view). They have passed
-  on every gate run so far; leave them unless one fails, then apply the
-  same fix.
-- [ ] Emulator: lifecycle chain on build 20 rev 1
+- **Same failure, second screen (12 Dec, emulator):** lifecycle-03a timed
+  out on `tenant-application-withdraw`, a fixed footer button below the
+  scroll view, 100% visible on every try. No pull-to-refresh there, so the
+  #310 guess that pull-to-refresh caused it was wrong; SA's round 1 finding
+  stands: any centred scroll to a fixed control can spin.
+- **Fix (tests only):** `centerElement: false` on the 60 such steps SA
+  listed for #310 (fixed headers, footers and action bars). Maestro then
+  stops as soon as the control is visible and still scrolls if it isn't.
+  Steps on elements inside scroll views keep centring.
+- [ ] Emulator: full gate on build 20 rev 1
 
 ## CT7-088 🟢 Lease Journey dates "Application Approved" at the last status change (tenant) — fix ready (build 20)
 

@@ -45,7 +45,7 @@ appId: com.lalarente.app
     direction: DOWN
     timeout: 20000
     visibilityPercentage: 60
-    centerElement: true
+    centerElement: false
 - assertVisible:
     id: "owner-viewing-detail-cancel"
 - tapOn:
@@ -76,7 +76,7 @@ appId: com.lalarente.app
     direction: DOWN
     timeout: 20000
     visibilityPercentage: 60
-    centerElement: true
+    centerElement: false
 - tapOn:
     id: "owner-viewing-modal-confirm"
 - extendedWaitUntil:
