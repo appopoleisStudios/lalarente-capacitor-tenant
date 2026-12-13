@@ -2013,11 +2013,14 @@ phone gate runs at 420, native density is checked by hand.
 - **Fix (tests only):** `login-owner`, `login-tenant` and `login-vendor`
   close the keyboard (a required step), check the email again right before
   Sign In and retype it (up to 2 times) if it changed. Then they assert the
-  field holds exactly the email, so a wrong email is never submitted. The
-  check escapes "." and "+" (Maestro text checks are regexes).
-- [x] Emulator: gate-smoke, ct7-067-role-switch, tenant-tabbar-guard,
-      vendor-tabbar-guard pass with the change (owner, tenant, vendor sign-in)
-- [ ] Phone: next full chain + guards run on the Samsung
+  field holds exactly the email, so a wrong email is never submitted.
+  Maestro text checks are regexes, so the check escapes every regex
+  metacharacter (`\ . + * ? ^ $ { } ( ) | [ ]`); a probe with
+  `r(e)nt$ops+a.b^c@ex-am.ple.com` matched exactly and rejected a near-miss
+  (emulator, 13 Dec).
+- [ ] Emulator: gate-smoke, ct7-067-role-switch, tenant-tabbar-guard,
+      vendor-tabbar-guard with the change (owner, tenant, vendor sign-in)
+- [ ] Phone: the same four on the Samsung
 
 ## CT7-082 🟡 Requests sometimes stall or time out (tenant, owner) — open
 
