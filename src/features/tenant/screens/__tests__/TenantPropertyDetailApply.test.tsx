@@ -101,6 +101,14 @@ it('lease_offered: Apply shows "Lease Offered" and explains, with a way to My Ap
   );
 });
 
+// CT7-086: a signed lease moves the application to 'lease_signed'
+it('lease_signed: Apply shows "Lease Signed", not "Application Pending"', async () => {
+  withApplication('lease_signed');
+  const screen = render(<TenantPropertyDetailScreen />);
+  await waitFor(() => expect(screen.getByText('Lease Signed')).toBeTruthy(), { timeout: 5000 });
+  expect(screen.queryByText('Application Pending')).toBeNull();
+});
+
 it.each(['withdrawn', 'expired', 'cancelled'])(
   '%s application: Apply is offered again',
   async (status) => {

@@ -45,7 +45,7 @@ appId: com.lalarente.app
     direction: DOWN
     timeout: 20000
     visibilityPercentage: 60
-    centerElement: true
+    centerElement: false
 - assertVisible:
     id: "owner-viewing-detail-cancel"
 - tapOn:
@@ -76,7 +76,7 @@ appId: com.lalarente.app
     direction: DOWN
     timeout: 20000
     visibilityPercentage: 60
-    centerElement: true
+    centerElement: false
 - tapOn:
     id: "owner-viewing-modal-confirm"
 - extendedWaitUntil:
@@ -103,7 +103,8 @@ appId: com.lalarente.app
     timeout: 20000
 - tapOn:
     id: "tenant-viewing-card"
-    index: 0
+    containsDescendants:
+      - text: ".*${LC_PROPERTY_TITLE}.*"
 - extendedWaitUntil:
     visible:
       id: "tenant-viewing-detail-back"

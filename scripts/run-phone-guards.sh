@@ -43,6 +43,10 @@ restore() {
   if [ "$AF" = null ]; then a settings delete secure autofill_service >/dev/null || bad=1
   else a settings put secure autofill_service "$AF" || bad=1; fi
   if [ -n "$DEN" ]; then a wm density "$DEN" || bad=1; else a wm density reset || bad=1; fi
+  # A density change rebuilds a running app's screen, after which Select
+  # Photos opens nothing until the app restarts (CT7-087): don't leave the
+  # phone's owner with the app in that state.
+  a am force-stop com.lalarente.app || bad=1
   if [ "$SO" = null ]; then a settings delete global stay_on_while_plugged_in >/dev/null || bad=1
   else a settings put global stay_on_while_plugged_in "$SO" || bad=1; fi
   local cur p i navok=1
@@ -70,5 +74,6 @@ trap on_exit EXIT
 trap 'exit 130' INT TERM
 a settings put secure autofill_service null || exit 1
 a wm density 420 || exit 1
+a am force-stop com.lalarente.app || exit 1 # CT7-087, see restore()
 a svc power stayon usb || exit 1
 DEVICE="$DEVICE" scripts/run-android-guards.sh "$@"

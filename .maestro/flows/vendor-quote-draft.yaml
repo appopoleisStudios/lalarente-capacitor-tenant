@@ -161,7 +161,7 @@ appId: com.lalarente.app
       id: 'quote-draft-discard'
     direction: UP
     timeout: 15000
-    centerElement: true
+    centerElement: false
 - tapOn:
     id: 'quote-draft-discard'
 

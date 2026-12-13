@@ -78,3 +78,32 @@ it('owner action labels can shrink beside their icons (no deposit yet)', async (
     expect(style.flexShrink).toBe(1);
   }
 });
+
+/**
+ * CT7-085 (build 19, Samsung at its own density, 7 Dec): the three action
+ * buttons had no side padding, so "required)" of the wrapped "Approve
+ * (deposit required)" ran right up to the button's edge. The buttons keep
+ * side padding and the long label shrinks to fit three lines instead of
+ * touching the edge or breaking mid-word.
+ */
+it('owner action buttons keep side padding; the locked approve label shrinks to fit', async () => {
+  const screen = render(<OwnerApplicationDetailScreen />);
+  await waitFor(() => expect(screen.getByText('Approve (deposit required)')).toBeTruthy(), {
+    timeout: 5000,
+  });
+  for (const id of [
+    'owner-application-reject',
+    'owner-application-request-deposit',
+    'owner-application-approve',
+  ]) {
+    const style = StyleSheet.flatten(screen.getByTestId(id).props.style as StyleProp<TextStyle>);
+    expect(style.paddingHorizontal).toBeGreaterThanOrEqual(8);
+  }
+  const approve = screen.getByText('Approve (deposit required)');
+  expect(approve.props.adjustsFontSizeToFit).toBe(true);
+  expect(approve.props.numberOfLines).toBe(3);
+  // same narrow button: with the padding, "Deposit" must shrink rather than break
+  const deposit = screen.getByText('Request Deposit');
+  expect(deposit.props.adjustsFontSizeToFit).toBe(true);
+  expect(deposit.props.numberOfLines).toBe(2);
+});
