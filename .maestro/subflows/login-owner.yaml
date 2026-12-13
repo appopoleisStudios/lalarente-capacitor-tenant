@@ -83,8 +83,9 @@ appId: com.lalarente.app
           when:
             notVisible: ".*Portfolio Dashboard.*"
           commands:
-            # Text checks are regexes: escape "." and "+" so the email must match exactly.
-            - evalScript: ${output.emailRe = OWNER_EMAIL.split('.').join('\\.').split('+').join('\\+')}
+            # Text checks are regexes: escape every regex metacharacter (\ . + * ? ^ $ { } ( ) | [ ])
+            # so the email must match exactly. Char codes keep braces out of the ${} expression.
+            - evalScript: ${output.emailRe = [92,46,43,42,63,94,36,123,125,40,41,124,91,93].reduce((s, k) => s.split(String.fromCharCode(k)).join(String.fromCharCode(92, k)), OWNER_EMAIL)}
             - tapOn:
                 id: "email-input"
             - eraseText
