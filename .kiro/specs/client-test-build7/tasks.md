@@ -2018,9 +2018,10 @@ phone gate runs at 420, native density is checked by hand.
   metacharacter (`\ . + * ? ^ $ { } ( ) | [ ]`); a probe with
   `r(e)nt$ops+a.b^c@ex-am.ple.com` matched exactly and rejected a near-miss
   (emulator, 13 Dec).
-- [ ] Emulator: gate-smoke, ct7-067-role-switch, tenant-tabbar-guard,
-      vendor-tabbar-guard with the change (owner, tenant, vendor sign-in)
-- [ ] Phone: the same four on the Samsung
+- [x] Emulator: gate-smoke, ct7-067-role-switch, tenant-tabbar-guard,
+      vendor-tabbar-guard with the change (owner, tenant, vendor sign-in):
+      4/4, 13 Dec
+- [x] Phone: the same four on the Samsung: 4/4, 14 Dec
 
 ## CT7-082 🟡 Requests sometimes stall or time out (tenant, owner) — open
 
