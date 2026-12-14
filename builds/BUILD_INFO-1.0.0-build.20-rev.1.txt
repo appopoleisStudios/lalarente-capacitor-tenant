@@ -1,0 +1,143 @@
+LaLarente App - Build Information
+==================================
+
+Build Date: 2026-12-12
+Build Type: Client Testing (Alpha)
+
+Version Information:
+  Version:      1.0.0
+  Build Number: 20
+  Revision:     1
+  Full Version: 1.0.0-build.20-rev.1
+
+Android Information:
+  Version Code: 20
+  Version Name: 1.0.0
+  Package:      com.lalarente.app
+  SHA-256:      3ccf0ae488d3b5338fb73b14fc45cd8f19ae3b8b918d59519a10567c15e8205b
+  Size:         90,129,969 bytes
+  File:         builds/lalarente-1.0.0-build.20-rev.1.apk
+  Source:       main @ d66cef11 (merge of #309). JS from a clean main
+                checkout; native Android project the same as builds 16-20
+                rev 0 (lalarente-kav/android, build outputs excluded).
+                Main has moved on to a9e7f1f8 with test-flow changes only
+                (#310, #311); the app code is identical.
+  Not sent:     builds 17, 18, 19 and 20 rev 0 were internal gate builds and
+                never reached the client. Rev 0 (main @ 494bd2bc) was held
+                back when its phone gate found CT7-088.
+
+Build Configuration:
+  Platform:     Android
+  Build Type:   APK (Release)
+  Build Method: Local Gradle (assembleRelease)
+  Minify:       Enabled
+  Hermes:       Enabled
+
+Database (production Supabase)
+------------------------------
+  CT7-086 migration 20261208000001_ct7_086_application_lease_signed applied
+  11 Dec 2026 (user's OK): trigger trg_sync_application_lease_signed and
+  function sync_application_lease_signed live (security definer,
+  search_path "", no execute for anon/authenticated), recorded in
+  schema_migrations; backfill moved 0 rows (data had been cleaned).
+
+Release gate (CLAUDE.md) — checks run on this build
+---------------------------------------------------
+  ✓ CI green on every PR (Lint, Tests, TypeScript)
+  ✓ Senior Auditor (Codex gpt-6-astra) and GitHub review on every PR;
+    findings fixed and re-reviewed before merge
+  ✓ Every fix ships with a regression test that fails without it
+  ✓ Jest on main a9e7f1f8: 1163/1163 (146 suites)
+
+  Real phone (Samsung SM-E426B, Android 13), at the gate density 420:
+  ✓ Lifecycle chain 01 → 08 from a clean fixture, one run: 16/16 passed,
+    12 Dec (.maestro/lifecycle-20261212-173021), including the database
+    rules (CT7-030 → 23505, CT7-032 → P0001, CT7-019 → P0001) and CT7-086
+    (application lease_signed after both signatures)
+  ✓ Android guards: 11/11 passed, 12 Dec
+    (.maestro/android-guards-20261212-195054); phone settings restored
+  Emulator (emulator-5554, Pixel 7):
+  ✓ Lifecycle chain 01 → 08 from a clean fixture, one run: 16/16 passed,
+    12 Dec (.maestro/lifecycle-20261212-213150)
+  ✓ Android guards: 11/11 passed, 12-13 Dec
+    (.maestro/android-guards-20261212-232243)
+  Real phone at its own density (480), 13 Dec — setup at 420 in the same
+  runs (.maestro/lifecycle-20261213-092710, lifecycle-20261213-095652),
+  screens checked by eye:
+  ✓ CT7-080/085 owner Application Details: Reject / Request Deposit /
+    Approve (deposit required) keep icons and labels clear of the edges
+  ✓ CT7-079 "Request Viewing" fits its button
+  ✓ CT7-081/086 My Applications shows "Lease Signed" under Approved
+  ✓ CT7-088 Lease Journey order: You Signed → Application Approved →
+    Holding Deposit → Application Submitted
+  Guards: tenant-tabbar-guard, vendor-tabbar-guard, android-lease-sign-guard
+  (normal and 10× slowed animation), android-keyboard-forms-guard,
+  android-sheets-owner/tenant/vendor, ct7-027-add-property-address-search,
+  gate-smoke, ct7-067-role-switch.
+
+  Failed runs on the way (all re-run in full afterwards):
+  - Rev 0, phone 11 Dec: lifecycle-05 found CT7-088 (app bug, fixed in
+    rev 1, #309).
+  - Rev 1, 12 Dec: two CT7-082 stalls (phone: Find a Vendor stayed on
+    "Loading vendors…"; emulator: the application form stayed on its
+    spinner), and two test-flow breaks where Maestro tried to centre a
+    fixed header/footer button (fixed in #310, #311; tests only).
+
+New since build 16 (the last build the client has)
+--------------------------------------------------
+  From build 19 (never sent):
+  ✓ CT7-078 Logout works even when the server's reply stalls (#294).
+  ✓ CT7-079 "Request Viewing" no longer touches its button's edge (#294).
+  ✓ CT7-080 Owner Application Details: action icons stay on their buttons
+    when the label wraps (#296).
+  ✓ CT7-081 A tenant's application no longer disappears from My
+    Applications once the owner offers or signs the lease (#297).
+  ✓ CT7-083 A quick tap on a maintenance request opens it instead of
+    "Archive request?" (#301).
+  New in build 20:
+  ✓ CT7-085 Owner "Approve (deposit required)" / "Request Deposit" labels
+    keep clear of the button edge (#305).
+  ✓ CT7-086 After both parties sign, My Applications says "Lease Signed"
+    instead of asking the tenant to sign again (#306 + database trigger).
+  ✓ CT7-088 The tenant's Lease Journey shows "Application Approved" at the
+    approval time, in the right place on the timeline (#309).
+  Tests and gate flows: #295, #298, #303, #307, #310, #311.
+
+Client release notes — since build 16
+=====================================
+Tenant
+  - Logout works even on a weak connection.
+  - My Applications shows every application, including ones where the
+    landlord has sent you a lease ("Lease Offered") or it is signed
+    ("Lease Signed"); a signed lease no longer asks you to sign again.
+  - The Lease Journey shows your approval at the right time and place.
+  - Tapping a maintenance request opens it (no accidental "Archive" prompt).
+  - The "Request Viewing" label fits its button better on smaller screens.
+
+Owner
+  - Logout works even on a weak connection.
+  - Application Details buttons keep their icons and labels clear of the
+    edges on smaller screens.
+  - Applications at the lease stages show green in your Applications list.
+  - Tapping a maintenance request opens it (no accidental "Archive" prompt).
+
+Known issues still present in build 20
+--------------------------------------
+  - CT7-082: a screen can occasionally keep spinning. Seen twice on 12 Dec
+    in automated runs (vendor list, application form). Server logs show the
+    server answered everything it received quickly; the stuck screen's next
+    request never reached it, so the hold-up is in the app or the phone's
+    connection. A request gives up after 30 s with an error; going back
+    and opening the screen again works. Fix planned for build 21.
+  - CT7-087: after changing display size, font size or split screen with
+    the app open, "Select Photos" can open nothing; close the app fully and
+    reopen it. Fix planned for build 21.
+  - CT7-084: owners can't pick the vendor for a maintenance job yet; the
+    autopilot routes it first. Planned.
+  - CT7-069: Android's PDF printing can fail on the first print after the
+    app starts; the app warms the printer up and retries — a workaround.
+  - CT7-076 follow-up: My Lease shows only the newest lease awaiting
+    signature.
+  - Earlier client reports CT7-034..042 are still open; each is described
+    in .kiro/specs/client-test-build7/tasks.md.
+  - Client and automated tests share test accounts (CT7-039).
