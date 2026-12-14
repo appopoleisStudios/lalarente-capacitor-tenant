@@ -66,6 +66,9 @@ appId: com.lalarente.app
                   id: "email-input"
                 timeout: 30000
 
+# Text checks are regexes: escape every regex metacharacter (\ . + * ? ^ $ { } ( ) | [ ])
+# so the email must match exactly. Char codes keep braces out of the ${} expression.
+- evalScript: ${output.emailRe = [92,46,43,42,63,94,36,123,125,40,41,124,91,93].reduce((s, k) => s.split(String.fromCharCode(k)).join(String.fromCharCode(92, k)), VENDOR_EMAIL)}
 - tapOn:
     id: "email-input"
 - eraseText
@@ -77,7 +80,7 @@ appId: com.lalarente.app
     while:
       notVisible:
         id: "email-input"
-        text: "${VENDOR_EMAIL}"
+        text: "${output.emailRe}"
     commands:
       - tapOn:
           id: "email-input"
@@ -98,11 +101,36 @@ appId: com.lalarente.app
 - eraseText
 - inputText: ${VENDOR_PASSWORD}
 
+# Close the keyboard (required: the email check below must see the field
+# after focus has left it)
 - tapOn:
     text: "Sign in to your account"
-    optional: true
 - waitForAnimationToEnd:
     timeout: 2000
+
+# The Samsung keyboard can also commit a suggestion into the email field when
+# focus moves on (seen on the phone, 11 Dec: "…@yahoo.como.como.cor", then
+# "Incorrect email or password"). Check it again with the keyboard closed.
+- repeat:
+    times: 2
+    while:
+      notVisible:
+        id: "email-input"
+        text: "${output.emailRe}"
+    commands:
+      - tapOn:
+          id: "email-input"
+      - eraseText:
+          charactersToErase: 80
+      - inputText: ${VENDOR_EMAIL}
+      - tapOn:
+          text: "Sign in to your account"
+      - waitForAnimationToEnd:
+          timeout: 2000
+# Never submit a wrong email: fail here if two retypes didn't fix it
+- assertVisible:
+    id: "email-input"
+    text: "${output.emailRe}"
 
 - tapOn:
     id: "sign-in-button"
